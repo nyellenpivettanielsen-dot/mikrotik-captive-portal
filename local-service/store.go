@@ -106,6 +106,39 @@ func (s *fileStore) putAccount(a account) error {
 	return nil
 }
 
+
+func (s *fileStore) putAccountWithPaymentExpiry(a account) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().UTC()
+	if old, ok := s.data.Accounts[a.Phone]; ok {
+		a.CreatedAt = old.CreatedAt
+	} else if a.CreatedAt.IsZero() {
+		a.CreatedAt = now
+	}
+	a.UpdatedAt = now
+	oldAccount, hadAccount := s.data.Accounts[a.Phone]
+	oldExpiries := make(map[string]time.Time)
+	for id, o := range s.data.Orders {
+		if o.Phone == a.Phone && o.Status == "approved" {
+			oldExpiries[id] = o.AccessExpiresAt
+			o.AccessExpiresAt = a.ExpiresAt
+			s.data.Orders[id] = o
+		}
+	}
+	s.data.Accounts[a.Phone] = a
+	if err := s.flushLocked(); err != nil {
+		if hadAccount { s.data.Accounts[a.Phone] = oldAccount } else { delete(s.data.Accounts, a.Phone) }
+		for id, expiry := range oldExpiries {
+			o := s.data.Orders[id]
+			o.AccessExpiresAt = expiry
+			s.data.Orders[id] = o
+		}
+		return err
+	}
+	return nil
+}
+
 func (s *fileStore) getAccount(phone string) (account, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
