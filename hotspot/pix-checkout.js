@@ -14,6 +14,7 @@
   var activePaymentId = null;
   var polling = false;
   var pollAttempts = 0;
+  var maxPollAttempts = 120;
   function message(text) { result.textContent = text; }
   function request(path, options) {
     return fetch(apiBase + path, options).then(function (response) {
@@ -42,7 +43,9 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: email, phone: phone, cpf: cpf, password: password })
     }).then(function (payment) {
+      if (!payment.id) throw new Error("O serviço não retornou um identificador de cobrança.");
       activePaymentId = payment.id;
+      pollAttempts = 0;
       copyField.value = payment.qr_code || "";
       qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";
       qrImage.hidden = !payment.qr_code_base64;
@@ -56,13 +59,20 @@
     });
   });
   function pollStatus() {
-    if (!activePaymentId) { polling = false; return; }
+    if (!activePaymentId || !polling) { polling = false; return; }
+    if (pollAttempts >= maxPollAttempts) {
+      message("A consulta automática foi pausada após 10 minutos. Não pague novamente sem conferir o status desta cobrança com o administrador.");
+      polling = false;
+      submit.disabled = false;
+      return;
+    }
+    pollAttempts += 1;
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
         if (payment.status === "approved" && payment.provisioned) {
           document.getElementById("username").value = document.getElementById("pix-phone").value.replace(/[^0-9]/g, "");
           document.getElementById("password").value = document.getElementById("pix-password").value;
-          message("Pagamento confirmado e acesso liberado. Entre com seu telefone e senha.");
+          message("Pagamento confirmado e acesso provisionado. Entre com seu telefone e senha.");
           polling = false;
           if (window.showTab) window.showTab("login-panel");
           return;
@@ -70,7 +80,7 @@
         if (payment.status === "approved" && !payment.provisioned) {
           pollAttempts++;
           if (pollAttempts >= 120) {
-            message("Pagamento aprovado, mas a liberação está demorando. Procure o administrador; não faça outro pagamento.");
+            message("Pagamento aprovado. Estamos aguardando a conclusão da liberação. Não faça outro pagamento.");
             polling = false;
             return;
           }
