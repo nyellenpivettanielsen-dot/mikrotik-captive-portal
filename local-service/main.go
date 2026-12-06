@@ -68,11 +68,14 @@ func main() {
 		token, err = vault.open(encrypted)
 		if err != nil { log.Fatalf("decrypt stored Mercado Pago credential: %v", err) }
 	} else {
+		// The service can start before Mercado Pago is configured.
+		// The administrator sets the first token through the protected /admin panel.
 		token = strings.TrimSpace(os.Getenv("MP_ACCESS_TOKEN"))
-		if token == "" { log.Fatal("MP_ACCESS_TOKEN is required on first startup") }
-		encrypted, sealErr := vault.seal(token)
-		if sealErr != nil { log.Fatal(sealErr) }
-		if err := store.setMPTokenCipher(encrypted); err != nil { log.Fatalf("persist encrypted Mercado Pago credential: %v", err) }
+		if token != "" {
+			encrypted, sealErr := vault.seal(token)
+			if sealErr != nil { log.Fatal(sealErr) }
+			if err := store.setMPTokenCipher(encrypted); err != nil { log.Fatalf("persist encrypted Mercado Pago credential: %v", err) }
+		}
 	}
 
 	adminPassword := os.Getenv("ADMIN_PASSWORD")
@@ -253,6 +256,10 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	passwordCipher, err := a.vault.seal(req.Password)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure account data"}); return }
 	token := a.payments.currentToken()
+	if token == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago ainda não foi configurado pelo administrador"})
+		return
+	}
 	tokenCipher, err := a.vault.seal(token)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
 	mpAccountID := a.store.getMPAccountID()
