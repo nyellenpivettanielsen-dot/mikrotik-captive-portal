@@ -10,9 +10,9 @@
 | Até 3 aparelhos | 3 sessões simultâneas | Parcial | shared-users=3 limita sessões simultâneas do mesmo usuário, não garante vínculo permanente por MAC |
 | Trial | 10 minutos, reset 1 dia | Script criado | Trial padrão é iniciado pelo link de Trial, não pelo clique de solicitar Pix |
 | Novo cadastro | Telefone + senha | Pendente | Requer canal seguro de criação e validação |
-| Pix QR Code | Gerar cobrança Mercado Pago | Pendente/bloqueado | Requer Access Token privado e backend/acionador seguro |
-| Pix copia e cola | Exibir payload | Pendente/bloqueado | Resposta dinâmica não pode ser produzida por HTML estático sozinho |
-| Confirmação | Polling/status approved | Pendente/bloqueado | Nunca confiar em status enviado pelo browser |
+| Pix QR Code | Gerar cobrança Mercado Pago | Protótipo local | API Go cria cobrança e devolve QR; ainda sem homologação no E50UG |
+| Pix copia e cola | Exibir payload | Protótipo local | API retorna copia e cola; integração com portal ainda pendente |
+| Confirmação | Polling/status approved | Protótipo local | Serviço consulta API MP; ainda não aciona liberação de acesso |
 | Provisionamento | Criar usuário após aprovação | Pendente | Exige execução confiável e idempotente |
 | Renovação | Somar 24h ao vencimento atual | Pendente | Exige persistência transacional e timestamp absoluto |
 | Troca de conta MP | Painel admin | Pendente/bloqueado | Página estática não pode salvar segredo com segurança sem backend |
