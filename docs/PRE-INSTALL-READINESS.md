@@ -81,7 +81,7 @@ O RouterOS pode emitir certificado público Let's Encrypt para o hostname IP Clo
 
 1. Notebook recebe IP/gateway/DNS do MikroTik.
 2. Portal abre por HTTPS e login CHAP funciona.
-3. Trial de 10 minutos funciona e reseta em 1 dia.
+3. Criar servidor Hotspot com routeros/20-hotspot-server-template.rsc depois de confirmar IP e DHCP ativos na LAN.\n4. Trial de 10 minutos funciona e reseta em 1 dia.
 4. A mesma conta aceita três sessões e recusa a quarta.
 5. Pix teste gera QR/copia e cola e só libera após confirmação server-side.
 6. Renovação antecipa/estende o vencimento corretamente.
