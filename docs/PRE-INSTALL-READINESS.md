@@ -65,7 +65,7 @@ Se não houver espaço seguro, parar. Não mover os dados para USB sem nova auto
 
 ## HTTPS local
 
-O RouterOS pode emitir certificado público Let's Encrypt para o hostname IP Cloud via DNS-01. O mesmo hostname é usado pelo Hotspot e pela API local na porta 8443. A URL da API é injetada pelo login.html usando o hostname Hotspot. A CA interna separada protege a conexão Container → RouterOS REST.
+O RouterOS pode emitir certificado público Let's Encrypt para o hostname IP Cloud via DNS-01. O mesmo hostname é usado pelo Hotspot e pela API local na porta 8443. Com hostname e certificado válido, RouterOS anuncia captive portal por DHCP. O perfil usa https-redirect=no para evitar interceptação de HTTPS externo; a URL da API é injetada pelo login.html usando o hostname Hotspot. A CA interna separada protege a conexão Container → RouterOS REST.
 
 ## Segurança
 
