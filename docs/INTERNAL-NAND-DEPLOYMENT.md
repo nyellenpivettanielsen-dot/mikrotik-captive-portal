@@ -50,6 +50,8 @@ Se o equipamento mostrar uma pasta `flash`, os dados persistentes precisam ficar
 
 Importar o TAR usando `/container/add file=...`, não `remote-image`. Isso evita download/extract temporário de registry no roteador. Mesmo assim, o root-dir será extraído na NAND, contra a recomendação de armazenamento da MikroTik.
 
+Templates preparados: routeros/08-container-network-template.rsc (VETH, NAT e API local), routeros/09-rest-certificate-template.rsc (CA interna REST) e routeros/10-rest-user-template.rsc (usuário REST e serviços). São modelos de configuração, não foram executados; validar a topologia antes.
+
 ## Rede do Container
 
 O desenho usa uma VETH isolada e uma bridge privada. O container precisa:
