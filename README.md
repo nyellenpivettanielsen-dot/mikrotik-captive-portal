@@ -1,74 +1,60 @@
 # MikroTik Hotspot Pix — E50UG / RouterOS v7
 
-Projeto de portal cativo com pagamento Pix Mercado Pago e serviço local experimental para o MikroTik E50UG (hEX Refresh).
+Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX Refresh). O objetivo é manter portal, serviço, cadastro, estado e controle de acesso no próprio MikroTik. O USB fica reservado exclusivamente para backup.
 
-## Requisitos definidos
+## Requisitos do projeto
 
 - E50UG / RouterOS v7.
-- Portal na NAND interna; sem VPS e sem banco externo.
-- Serviço de aplicação local em Container ARMv5 em avaliação; o projeto não assume uso de USB.
-- Plano de R$ 15,00 por 24 horas corridas.
+- Serviço local no Container ARMv5 do próprio roteador; sem VPS, banco ou backend externo.
+- Root-dir, estado e certificados na NAND interna, sujeito à medição de espaço e ao risco de desgaste.
+- USB exclusivamente para backup.
+- Plano R$ 15,00 por 24 horas corridas.
 - Até 3 sessões simultâneas por usuário.
 - Sem limite de banda imposto pelo perfil do projeto.
 - Trial de 10 minutos, reset em 1 dia.
-- Cadastro/login por telefone e senha.
-- Renovação com a mesma identidade.
-- Mercado Pago Pix; painel administrativo para trocar conta ainda pendente.
+- Cadastro/login por telefone e senha; renovação com a mesma identidade.
+- Mercado Pago Pix com confirmação consultada pelo backend.
+- Painel administrativo local para trocar Access Token, restrito por senha e IP.
 
 ## Estado técnico
 
-O repositório contém um protótipo Go que cria cobrança Pix, consulta a aprovação no Mercado Pago e, após aprovação validada pelo servidor, provisiona o usuário Hotspot por REST HTTPS. Também cifra a senha em repouso e mantém vencimento absoluto de 24 horas, com rotina de desativação e desconexão.
+O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, provisiona usuário Hotspot após aprovação e mantém ledger de créditos de 24 horas. Reembolso/chargeback detectado na consulta periódica remove o crédito revertido e recalcula o prazo restante.
 
-O portal possui uma área Pix com formulário, QR Code, copia e cola e polling. **Ela permanece desativada por padrão** até configurar e validar HTTPS confiável no Hotspot e na API local, rede VETH, firewall, CORS e certificados.
+O painel `/admin` valida a nova credencial no Mercado Pago, cifra o token com AES-256-GCM e grava no armazenamento local. Cada cobrança mantém sua credencial cifrada para permitir a reconciliação de pagamentos antigos depois de uma troca de conta.
 
-**Não instalar em produção nem usar Access Token real.** O protótipo não foi homologado no E50UG físico. Painel administrativo para trocar conta Mercado Pago, tratamento de estorno/chargeback, retenção e backup transacional ainda estão pendentes.
+O checkout continua desativado por padrão até configurar e validar domínio/certificados HTTPS, VETH, firewall, CORS e rede real.
 
-## Limite de hardware
+## Limite físico importante
 
-O E50UG usa CPU EN7562CT, 512 MB RAM e 128 MB NAND. A documentação MikroTik restringe esse processador a imagens arm32v5 no Container e recomenda armazenamento externo, desaconselhando volumes na NAND interna. Como o projeto não assume USB, não habilitar Container nem alterar device-mode antes de:
-1. executar o preflight somente leitura;
-2. medir espaço NAND livre e confirmar o pacote container;
-3. medir tamanho da imagem ARMv5 e validar plano de recuperação.
+O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik recomenda armazenamento externo para volumes Container e desaconselha a NAND interna. O requisito deste projeto é usar a NAND para runtime e dados, USB só para backup; portanto a instalação é uma exceção à recomendação oficial e só pode avançar após medir o pacote, a extração e a margem livre. Se não houver espaço seguro, parar.
 
 ## Estrutura
 
-- `local-service/`: serviço Go Pix/Hotspot e Dockerfile ARMv5.
-- `hotspot/`: portal, login CHAP e checkout Pix desativado por padrão.
-- `routeros/`: scripts de diagnóstico e configuração Hotspot.
-- `docs/LOCAL-CONTAINER-FEASIBILITY.md`: compatibilidade ARMv5/NAND.
-- `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST e rede.
-- `docs/ACCEPTANCE-TESTS.md`: plano de homologação.
-- `docs/REQUIREMENTS-MATRIX.md`: requisitos e estado real.
-- `docs/PRE-INSTALL-READINESS.md`: topologia e bloqueios pré-instalação.
-- `docs/INTERNAL-NAND-DEPLOYMENT.md`: desenho exigido com serviço e dados na NAND e USB somente para backup.
-- `docs/ADMIN-PANEL-PLAN.md`: segurança do painel administrativo.
-- `routeros/06-usb-backup-template.rsc`: backup manual criptografado para USB.
-- `docs/ADMIN-PANEL-PLAN.md`: requisitos para o futuro painel administrativo Mercado Pago.
+- `local-service/`: backend Go, painel administrativo embutido e imagem ARMv5.
+- `hotspot/`: portal, login CHAP e checkout Pix.
+- `routeros/`: scripts de diagnóstico, perfis e backup USB.
+- `docs/INTERNAL-NAND-DEPLOYMENT.md`: arquitetura com NAND local e USB apenas para backup.
+- `docs/LOCAL-CONTAINER-FEASIBILITY.md`: restrições físicas e de Container.
+- `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST, TLS e painel.
+- `docs/ACCEPTANCE-TESTS.md`: testes de homologação.
 
 ## Antes de executar
 
-1. Faça backup do roteador.
-2. Execute somente `routeros/00-preflight.rsc`.
-3. Envie a saída redigida para revisão.
-4. Não habilite Container, REST ou regras de firewall antes da análise do estado real.
-5. Nunca comite tokens, senhas, dados pessoais ou exports completos.
+1. Não resetar o MikroTik.
+2. Criar backup binário criptografado e testar cópia no USB.
+3. Executar somente `routeros/00-preflight.rsc`.
+4. Conferir portas, bridge, DHCP, rotas, DNS, disco e arquivos existentes.
+5. Não habilitar Container nem alterar firewall até revisar a saída real.
 
-## Segurança
+Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI bem-sucedido não equivale a teste no E50UG físico.
 
-- Access Token Mercado Pago e senha REST ficam somente no ambiente protegido do container.
-- A REST API deve usar HTTPS com certificado confiável, usuário dedicado e restrição por IP/firewall.
-- Não expor REST, Winbox, SSH ou porta do serviço na WAN/rede de clientes.
-- A chave AES e o banco local precisam de backup seguro conjunto.
-- Não aceitar pagamentos reais até a homologação completa.
+## Links
 
-## Referências
+- [Guia de preparação](docs/PRE-INSTALL-READINESS.md)
+- [Implantação interna na NAND](docs/INTERNAL-NAND-DEPLOYMENT.md)
+- [Painel administrativo](docs/ADMIN-PANEL-PLAN.md)
+- [Backup USB manual](routeros/06-usb-backup-template.rsc)
+- [MikroTik Container docs](https://manual.mikrotik.com/docs/containers/)
+- [E50UG / hEX Refresh](https://help.mikrotik.com/docs/spaces/UM/pages/279052324/hEX+refresh)
 
-- [MikroTik hEX Refresh / E50UG](https://help.mikrotik.com/docs/spaces/UM/pages/279052324/hEX+refresh)
-- [RouterOS Containers](https://manual.mikrotik.com/docs/containers/)
-- [RouterOS REST API](https://manual.mikrotik.com/docs/developer-guides/rest-api/)
-- [Mercado Pago Pix](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-payments/integration-configuration/integrate-pix)
-- [Template original Uvatis](https://github.com/Uvatis/mikrotik-captive-portal)
-
-## Status
-
-Branch de desenvolvimento e PR draft abertos. CI valida sintaxe, testes Go, análise estática e cross-build ARMv5. O equipamento ainda não foi alterado.
+Branch de desenvolvimento e PR draft permanecem abertos. Nada foi instalado no equipamento físico.
