@@ -58,6 +58,8 @@ O E50UG/EN7562CT só aceita imagens arm32v5. O diagnóstico anterior encontrou c
 7. Configurar variáveis do local-service/config.example.env sem colocar valores reais no GitHub.
 8. Iniciar Container e medir novamente NAND e RAM.
 
+Depois do device-mode, usar os templates 08, 09 e 10 somente após conferir IPs e certificado. O template 08 ainda exige validar a rede WAN/LAN real. O 09 cria uma CA interna apenas para o REST; o certificado público do portal/API é outro requisito.
+
 ## Etapa 4 — segurança, TLS e Mercado Pago
 
 - Portal e API precisam de HTTPS confiável para os celulares.
