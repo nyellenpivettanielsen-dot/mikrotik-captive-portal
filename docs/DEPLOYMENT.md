@@ -80,7 +80,9 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 4. Conectar notebook por cabo à LAN e aprovar testes de aceitação.
 5. Somente depois conectar roteador Wi-Fi em AP/Bridge.
 
-Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.\n\n## Backup USB
+Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.
+
+## Backup USB
 
 routeros/06-usb-backup-template.rsc copia backup RouterOS criptografado, rootfs, data, certs, portal e scripts. Ajustar o nome real do disco e o prefixo NAND. Guardar DATA_ENCRYPTION_KEY e senhas de recuperação com segurança; sem a chave, os dados cifrados não podem ser recuperados. O USB deve ficar fisicamente protegido.
 
