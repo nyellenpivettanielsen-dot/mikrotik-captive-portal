@@ -25,7 +25,6 @@ type account struct {
 type storeData struct {
 	Orders map[string]order `json:"orders"`
 	Accounts map[string]account `json:"accounts"`
-	Settings map[string]string `json:"settings"`
 }
 
 type fileStore struct {
@@ -36,7 +35,7 @@ type fileStore struct {
 
 func newFileStore(path string) (*fileStore,error) {
 	if err := os.MkdirAll(filepath.Dir(path),0700); err != nil { return nil,err }
-	s:=&fileStore{path:path,data:storeData{Orders:map[string]order{},Accounts:map[string]account{},Settings:map[string]string{}}}
+	s:=&fileStore{path:path,data:storeData{Orders:map[string]order{},Accounts:map[string]account{}}}
 	raw,err:=os.ReadFile(path)
 	if err!=nil && !os.IsNotExist(err) { return nil,err }
 	if err==nil {
@@ -48,7 +47,6 @@ func newFileStore(path string) (*fileStore,error) {
 			s.data.Orders=legacy
 		}
 		if s.data.Accounts==nil { s.data.Accounts=map[string]account{} }
-		if s.data.Settings==nil { s.data.Settings=map[string]string{} }
 	}
 	return s,nil
 }
@@ -110,21 +108,6 @@ func (s *fileStore) listAccounts() []account {
 	out:=make([]account,0,len(s.data.Accounts))
 	for _,a:=range s.data.Accounts { out=append(out,a) }
 	return out
-}
-
-func (s *fileStore) getSetting(key string) (string,bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	v,ok:=s.data.Settings[key]
-	return v,ok
-}
-
-func (s *fileStore) putSetting(key,value string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.data.Settings==nil { s.data.Settings=map[string]string{} }
-	s.data.Settings[key]=value
-	return s.flush()
 }
 
 func (s *fileStore) flush() error {
