@@ -65,12 +65,6 @@
       submit.disabled = false;
       return;
     }
-    if (Date.now() >= pollDeadline) {
-      message("A consulta automática foi pausada após 10 minutos. Não pague novamente sem conferir o status desta cobrança com o administrador.");
-      polling = false;
-      submit.disabled = false;
-      return;
-    }
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
         if (payment.status === "approved" && payment.provisioned) {
