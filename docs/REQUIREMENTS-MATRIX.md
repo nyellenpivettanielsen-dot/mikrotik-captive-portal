@@ -2,27 +2,36 @@
 
 | Requisito | Meta | Estado do código | Validação ainda necessária |
 |---|---|---|---|
-| Hospedagem | Tudo no E50UG | Serviço Container ARMv5 preparado | Pacote, NAND e desempenho físico |
-| Armazenamento | NAND interna; USB só backup | Layout e documentação preparados | Espaço real e desgaste |
-| Portal | Português, login e checkout | Portal e JS implementados | HTTPS, arquivos e Hotspot real |
+| Hospedagem | Tudo no E50UG | Serviço local Container ARMv5 | Pacote, NAND e desempenho físico |
+| Armazenamento | NAND; USB só backup | root-dir + mounts locais e backup USB | Espaço real, desgaste e restauração |
+| WAN/LAN | Provedor → MikroTik → AP | Templates de rede preparados | Tipo de autenticação e portas reais |
+| Portal | Português, CHAP/HTTPS | Implementado | Certificado e Hotspot real |
 | Preço | R$ 15,00 | Backend fixa 1500 centavos | Cobrança teste Mercado Pago |
-| Validade | 24 horas corridas | Ledger absoluto de créditos | NTP, reboot e concorrência |
-| Velocidade | Sem limite do projeto | Perfil sem rate-limit | Inspecionar filas e limites globais |
-| Aparelhos | 3 simultâneos | Perfil shared-users=3 | Testar 1/2/3/4 sessões |
-| Trial | 10m, reset 1d | Script de perfil pronto | Preservar login-by e testar MAC |
-| Cadastro | Telefone + senha | Backend/portal implementados | Teste ponta a ponta |
+| Validade | 24h corridas | Ledger usa date_approved | NTP, reboot e concorrência |
+| Velocidade | Sem limite do projeto | Perfil sem rate-limit | Verificar filas/limites globais |
+| Aparelhos | 3 simultâneos | shared-users=3 | Testar 1/2/3/4 sessões |
+| Trial | 10m, reset 1d | Template pronto | Preservar login-by e testar MAC |
+| Cadastro | Telefone + senha | Portal/backend | Teste ponta a ponta |
+| Renovação | Mesma conta, +24h | Senha verificada e ledger | Teste antecipado/expirado |
 | Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
-| QR/copia e cola | Exibir cliente | UI implementada | Certificados e browser |
-| Confirmação | Não confiar no browser | Consulta API Mercado Pago | Teste de estados reais |
-| Provisionamento | Após aprovação | REST HTTPS implementado | Conta REST e TLS no E50UG |
-| Renovação | Mesma conta, +24h | Ledger e senha verificada | Concorrência e reboot |
-| Chargeback | Reverter crédito | Ledger e reconciliação periódica | Testar eventos reais; não instantâneo |
-| Painel MP | Trocar token/conta | /admin com Basic Auth + CIDR | IP administrativo e HTTPS |
-| Backup | USB | Script manual e layout definidos | Testar gravação e restauração |
-| HTTPS | Portal e API confiáveis | IP Cloud + ACME DNS-01 preparados | Emitir, exportar e testar no E50UG |
-| Produção | Seguro | Ainda não aprovado | Todos os testes físicos e de aceitação |
+| QR/copia e cola | Exibir ao cliente | Implementado | Certificado e browser real |
+| Recuperar Pix | Após refresh/fechar página | Endpoint telefone/senha + rate limit | Teste no celular |
+| Confirmação | Não confiar no browser | Consulta API com referência/valor/moeda | Estados reais Mercado Pago |
+| Provisionamento | Só após aprovação | RouterOS REST HTTPS | Certificado e usuário REST |
+| Reembolso/chargeback | Reverter crédito | Reconciliação periódica | Testar casos reais; não é instantâneo |
+| Painel MP | Configurar/trocar token | /admin com HTTPS, Basic Auth e CIDR | IP administrativo e HTTPS |
+| HTTPS | Portal/API confiáveis | IP Cloud + ACME DNS-01 | Emitir e testar no E50UG |
+| Backup | USB | Script manual + restore documentado | Testar USB e restauração |
+| Produção | Seguro | Não aprovado | Homologação física completa |
 
 ## Templates RouterOS
+
+- routeros/00-preflight.rsc
+- routeros/01-hotspot-profile.rsc
+- routeros/02-trial-profile.rsc
+- routeros/03-walled-garden-mercadopago.rsc (no-op seguro; API é server-side)
+- routeros/04-admin-security-template.rsc
+- routeros/06-usb-backup-template.rsc
 - routeros/07-enable-required-device-mode.rsc
 - routeros/08-container-network-template.rsc
 - routeros/09-rest-certificate-template.rsc
@@ -40,10 +49,13 @@
 ## Documentos
 
 - docs/PRE-INSTALL-READINESS.md
+- docs/DEPLOYMENT.md
 - docs/INTERNAL-NAND-DEPLOYMENT.md
+- docs/LOCAL-CONTAINER-FEASIBILITY.md
 - docs/LOCAL-SERVICE-SECURITY.md
+- docs/ADMIN-PANEL-PLAN.md
+- docs/USB-BACKUP-RESTORE.md
 - docs/ACCEPTANCE-TESTS.md
-- routeros/06-usb-backup-template.rsc
 
 ## Critério de liberação
 
