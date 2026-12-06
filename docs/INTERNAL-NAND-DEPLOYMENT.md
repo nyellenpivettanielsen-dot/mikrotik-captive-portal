@@ -71,7 +71,7 @@ O modelo completo está em `local-service/config.example.env`. Valores reais sã
 - `ADMIN_PASSWORD`: senha administrativa forte, 16+ caracteres.
 - `ADMIN_ALLOWED_CIDRS`: IP /32 ou rede administrativa dedicada. Nunca permitir toda a rede de clientes.
 - `PORTAL_ORIGIN`: domínio HTTPS exato do portal.
-- Certificado público confiável necessário para o portal e para a API. Certificado autoassinado não é adequado para clientes de um Hotspot público.
+- Certificado público obtido pelo RouterOS IP Cloud + ACME DNS-01. O certificado é usado no Hotspot e exportado para a API Container; o refresh diário reinicia o Container somente quando o fingerprint mudar.
 
 ## Ordem de implantação
 
