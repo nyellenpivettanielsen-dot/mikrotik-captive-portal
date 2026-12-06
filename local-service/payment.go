@@ -80,6 +80,7 @@ type order struct {
 	Email string `json:"email,omitempty"`
 	PasswordCipher string `json:"password_cipher,omitempty"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
+	MPAccountID int64 `json:"mp_account_id,omitempty"`
 	Status string `json:"status"`
 	AmountCents int64 `json:"amount_cents"`
 	QRCode string `json:"qr_code,omitempty"`
