@@ -28,7 +28,7 @@
 - docs/ARCHITECTURE-DECISION.md: decisão sobre o bloqueio de backend/pagamentos.
 
 ## Protótipo de serviço local adicionado nesta branch
-- local-service/: API Go experimental compilável para linux/arm/v5.
+- local-service/: API Go experimental compilável para linux/arm/v5.\n- hotspot/pix-config.js e hotspot/pix-checkout.js: configuração de endpoint vazia por padrão, formulário/QR/polling previstos; o botão fica desativado até configurar a URL.\n- hotspot/login.html: painel Pix experimental, sem liberação automática após aprovação.\n- .github/workflows/local-service.yml: CI para sintaxe JS, testes Go, vet e cross-build ARMv5.
 - Criação de cobrança Pix de R$ 15,00 via Mercado Pago e consulta direta do status pelo serviço.
 - Resposta pública inclui QR Code/copia e cola, sem expor Access Token.
 - CORS por origem exata, limite básico por IP, armazenamento JSON local atômico.
