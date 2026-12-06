@@ -1,42 +1,48 @@
 # Estado de implementação
 
-## Requisitos confirmados
-- MikroTik E50UG / RouterOS v7.
-- Serviço local experimental em container, sem VPS e sem assumir uso de USB.
-- NAND interna de 128 MB; a viabilidade precisa ser comprovada antes de ativar containers.
+## Requisitos definidos
+
+- E50UG / RouterOS 7.20.8 Long-term no diagnóstico anterior.
+- Portal, serviço e dados no próprio MikroTik; sem VPS ou banco externo.
+- NAND interna para root-dir, estado e certificados; USB exclusivamente para backup.
 - R$ 15,00 por 24 horas corridas.
-- Até 3 sessões simultâneas por usuário.
-- Sem limite de banda imposto pelo perfil do projeto.
-- Trial pretendido de 10 minutos, reset em 1 dia.
-- Cadastro e login por telefone e senha.
-- Renovação com a mesma identidade.
-- Painel administrativo para trocar conta Mercado Pago.
-- GitHub para desenvolvimento; runtime independente do GitHub.
+- Até 3 sessões simultâneas.
+- Sem limite de banda imposto pelo perfil.
+- Trial 10 minutos, reset em 1 dia.
+- Cadastro/login por telefone e senha; renovação com mesma identidade.
+- Mercado Pago Pix e painel administrativo local.
 
-## Implementado no repositório (não significa validado no roteador)
-- Portal em português, login CHAP e Trial condicional.
-- Painel Pix experimental com telefone, e-mail, senha, QR Code, copia e cola e consulta de status; botão desativado até configurar endpoint.
-- API Go em `local-service/`, compilável para linux/arm/v5.
-- Criação Pix Mercado Pago e consulta server-side.
-- Senha cifrada em repouso com AES-256-GCM.
-- Cliente REST RouterOS com HTTPS e validação de certificado.
-- Provisionamento após aprovação, renovação de 24h, vencimento absoluto e desconexão/desativação.
-- Bloqueio de cadastro de telefone já existente no RouterOS sem registro local.
-- CI: sintaxe JS, testes Go, vet, cross-build ARMv5 e construção OCI sem publicação.
-- Documentação de segurança, viabilidade NAND, critérios de aceitação e preparação pré-instalação.
-- Preflight somente leitura ampliado para portas, bridge ports, interface lists, DHCP client, rotas e DNS.
-- Polling do checkout limitado para não ficar consultando indefinidamente.
-- Store: rollback em memória quando uma gravação JSON falha.
+## Desenvolvido no GitHub
 
-## Pendente / não validado
-- Testes físicos no E50UG: pacote container, espaço NAND, RAM, imagem arm32v5 e desempenho.
-- Rede VETH, firewall, NAT e certificado TLS do RouterOS.
-- Credenciais de teste Mercado Pago e homologação ponta a ponta.
-- Painel `/admin` com Basic Auth, allowlist CIDR, validação Mercado Pago e token cifrado persistido. Homologação física ainda pendente.
-- Ledger de créditos 24h, reversão de crédito por reembolso/chargeback e reconciliação periódica implementados; homologação com estados reais do Mercado Pago ainda pendente.
-- Limpeza de QR/e-mail/senha temporária após provisionamento e expurgo de credenciais antigas implementados; backup USB e restauração ainda precisam de teste físico.
-- Teste de reboot, NTP, perda de energia e recuperação de pedidos.
-- Integração definitiva da URL da API no portal (continua vazia por segurança).
+- Portal Hotspot em português com login CHAP e checkout Pix desativado por padrão.
+- Serviço Go ARMv5 com imagem scratch, sem shell.
+- Criação de Pix, QR Code/copia e cola e consulta server-side.
+- Persistência de pedido antes da chamada ao provedor e recuperação por external_reference em caso de resposta perdida.
+- Senhas e tokens Mercado Pago cifrados com AES-256-GCM.
+- Painel /admin com HTTPS, Basic Auth, allowlist CIDR, rate limit, validação de token e persistência cifrada.
+- Credencial por pedido, para continuar consultando cobranças antigas após trocar a conta Mercado Pago.
+- Ledger de créditos de 24h e recálculo de validade após reembolso/chargeback detectado.
+- Reversão retryable, expiração e desconexão de sessões.
+- Limpeza de QR, e-mail e senha transitória após provisionamento.
+- Escrita JSON temporária, fsync, rename e rollback em memória quando falha a persistência.
+- Preflight somente leitura ampliado.
+- Guia de implantação interna NAND e modelo de backup USB.
+- Testes unitários de criptografia, CPF, store, REST, CORS, ledger e allowlist.
 
-## Próximo passo obrigatório
-Executar `routeros/00-preflight.rsc` no equipamento e enviar a saída redigida. Consultar também `docs/PRE-INSTALL-READINESS.md` antes de qualquer instalação. Não habilitar Container nem mudar device-mode até confirmar versão, pacote, espaço NAND e plano de recuperação.
+## CI
+
+O CI executa sintaxe JavaScript, gofmt, testes Go com race detector, go vet, cross-build linux/arm/v5 e construção de arquivo Docker ARMv5. O resultado mais recente precisa ser conferido no GitHub após as últimas alterações. CI não comprova funcionamento no E50UG físico.
+
+## Ainda depende do equipamento e de credenciais reais
+
+- Confirmar pacote Container exato para RouterOS instalado.
+- Confirmar diretório NAND persistente e espaço depois da extração.
+- Ativar device-mode com confirmação física.
+- Definir WAN/LAN, VETH, NAT, firewall e endereços sem conflito.
+- Definir domínio e certificados públicos confiáveis.
+- Definir IP administrativo separado dos clientes e configurar ADMIN_ALLOWED_CIDRS.
+- Testar o USB, backup binário, cópia de state/certs e restauração.
+- Homologar pagamentos e chargebacks com credenciais de teste.
+- Testar reboot, perda de energia, NTP e falha de rede.
+
+Não existe como concluir esses itens apenas no GitHub. Não instalar em produção nem aceitar pagamentos reais até a homologação.
