@@ -21,7 +21,7 @@
 | Backup | USB | Script manual e layout definidos | Testar gravação e restauração |
 | Produção | Seguro | Ainda não aprovado | Todos os testes físicos e de aceitação |
 
-## Documentos
+## Templates RouterOS\n- routeros/07-enable-required-device-mode.rsc\n- routeros/08-container-network-template.rsc\n- routeros/09-rest-certificate-template.rsc\n- routeros/10-rest-user-template.rsc\n\n## Documentos
 
 - docs/PRE-INSTALL-READINESS.md
 - docs/INTERNAL-NAND-DEPLOYMENT.md
