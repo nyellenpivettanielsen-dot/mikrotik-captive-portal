@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,6 +23,7 @@ type app struct {
 	profile string
 	limiter *rateLimiter
 	pollLimiter *rateLimiter
+	createMu sync.Mutex
 }
 
 func main() {
@@ -107,6 +109,8 @@ func (a *app) createPayment(w http.ResponseWriter,r *http.Request) {
 	if !validEmail(req.Email) || !validPhone(req.Phone) || len(req.Password)<8 || len(req.Password)>72 {
 		writeJSON(w,http.StatusBadRequest,map[string]string{"error":"valid email, Brazilian phone and password (8–72 characters) are required"}); return
 	}
+	a.createMu.Lock()
+	defer a.createMu.Unlock()
 	if a.store.hasPendingPhone(req.Phone) {
 		writeJSON(w,http.StatusConflict,map[string]string{"error":"there is already a pending payment for this phone"}); return
 	}
