@@ -344,3 +344,51 @@ func TestStoreSyncsCurrentAccountExpiryToAllApprovedCredits(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if other.AccessExpiresAt.Equal(expiry) { t.Fatal("another phone's payment expiry was modified") }
 }
+
+
+func TestPaymentCreateAndStatusValidateMerchantResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" { t.Errorf("missing bearer token") }
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/payments":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":12345, "status":"pending", "external_reference":"order-1",
+				"transaction_amount":15.0, "currency_id":"BRL",
+				"point_of_interaction":map[string]any{"transaction_data":map[string]any{
+					"qr_code":"pix-copy", "qr_code_base64":"cXJjb2Rl",
+				}},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/payments/12345":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"id":12345, "status":"approved", "external_reference":"order-1",
+				"transaction_amount":15.0, "currency_id":"BRL",
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	client := &paymentClient{token:"test-token", baseURL:server.URL, http:server.Client(), priceCents:1500}
+	created, err := client.create(context.Background(), createPaymentRequest{Email:"test@example.com", CPF:"52998224725"}, "order-1", "test-token")
+	if err != nil { t.Fatal(err) }
+	if created.ProviderID != "12345" || created.QRCode != "pix-copy" { t.Fatalf("unexpected created order: %+v", created) }
+	status, err := client.status(context.Background(), "12345", "test-token", "order-1", 1500)
+	if err != nil || status != "approved" { t.Fatalf("status=%q err=%v", status, err) }
+	if _, err := client.status(context.Background(), "12345", "test-token", "different-order", 1500); err == nil {
+		t.Fatal("payment status accepted a mismatched external reference")
+	}
+}
+
+func TestPaymentStatusRejectsWrongAmountOrCurrency(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id":55, "status":"approved", "external_reference":"order-55",
+			"transaction_amount":10.0, "currency_id":"BRL",
+		})
+	}))
+	defer server.Close()
+	client := &paymentClient{baseURL:server.URL, http:server.Client()}
+	if _, err := client.status(context.Background(), "55", "token", "order-55", 1500); err == nil {
+		t.Fatal("payment with wrong amount was accepted")
+	}
+}
