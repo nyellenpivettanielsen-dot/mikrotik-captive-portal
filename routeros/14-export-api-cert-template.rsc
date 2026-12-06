@@ -6,7 +6,9 @@
 
 :global lastPixFingerprint
 :local certName "hotspot-pix-public"
-:local certDir "hotspot-pix/certs"
+:local appRoot "hotspot-pix"
+:if ([:len [/file find where name="flash"]] > 0) do={ :set appRoot "flash/hotspot-pix" }
+:local certDir ($appRoot . "/certs")
 :local containerName "hotspot-pix-service"
 :local certIDs [/certificate find where name=$certName]
 :if ([:len $certIDs] = 0) do={ :error "Certificado publico nao encontrado." }
