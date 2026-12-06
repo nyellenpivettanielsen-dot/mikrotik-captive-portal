@@ -158,3 +158,24 @@ func contains(s, sub string) bool {
 	for i:=0; i+len(sub)<=len(s); i++ { if s[i:i+len(sub)]==sub { return true } }
 	return false
 }
+
+
+func TestFileStoreRollsBackMemoryWhenOrderWriteFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "orders.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	s.path = filepath.Join(t.TempDir(), "missing", "orders.json")
+	o := order{PublicID:"not-persisted", Status:"pending"}
+	if err := s.put(o); err == nil { t.Fatal("expected persistence error") }
+	if _, err := s.get(o.PublicID); err == nil { t.Fatal("failed order write remained in memory") }
+}
+
+func TestFileStoreRollsBackMemoryWhenAccountWriteFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "accounts.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	s.path = filepath.Join(t.TempDir(), "missing", "accounts.json")
+	a := account{Phone:"51999998888", PasswordCipher:"cipher"}
+	if err := s.putAccount(a); err == nil { t.Fatal("expected persistence error") }
+	if _, ok := s.getAccount(a.Phone); ok { t.Fatal("failed account write remained in memory") }
+}
