@@ -57,6 +57,8 @@ $(endif)
 <form id="pix-form">
 <label class="field-label" for="pix-phone">Telefone / WhatsApp</label><input class="field" id="pix-phone" name="phone" type="tel" placeholder="DDD + telefone" autocomplete="tel" minlength="8" maxlength="20" required>
 <label class="field-label" for="pix-email">E-mail</label><input class="field" id="pix-email" name="email" type="email" placeholder="voce@exemplo.com" autocomplete="email" required>
+<label class="field-label" for="pix-password">Senha para acessar o Wi-Fi</label><input class="field" id="pix-password" name="password" type="password" placeholder="Crie uma senha (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" maxlength="72" required>
+<p class="help">Se já tiver uma conta, use o mesmo telefone e a mesma senha para renovar o acesso.</p>
 <button class="submit" id="pix-submit" type="submit" disabled>Pix ainda não configurado</button>
 </form>
 <div id="pix-result" class="notice" aria-live="polite">Módulo Pix em homologação. O botão será habilitado após configurar e validar o serviço local no roteador.</div>
