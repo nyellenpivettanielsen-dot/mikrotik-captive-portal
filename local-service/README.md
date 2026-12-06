@@ -24,7 +24,7 @@ A imagem final inclui o bundle de certificados raiz para HTTPS de saída e exige
 
 ## Build
 
-Construir em computador de desenvolvimento, não no roteador:
+O CI valida testes, sintaxe, cross-build e geração de um OCI ARMv5 sem publicar imagem. O artefato é temporário (7 dias). Construir em computador de desenvolvimento, não no roteador:
 
 ```sh
 docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
