@@ -23,7 +23,7 @@ $(endif)
 <script>
 function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.target===id?'true':'false');});document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id===id);});}
 </script>
-<script src="pix-config.js"></script><script src="pix-checkout.js" defer></script>
+<script>window.HOTSPOT_PIX_API_BASE = "https://$(hostname):8443";</script><script src="pix-config.js"></script><script src="pix-checkout.js" defer></script>
 </head>
 <body>
 $(if chap-id)
