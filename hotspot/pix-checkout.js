@@ -12,6 +12,7 @@
   var copyButton = document.getElementById("pix-copy-button");
   var activePaymentId = null;
   var polling = false;
+  var pollAttempts = 0;
   function message(text) { result.textContent = text; }
   function request(path, options) {
     return fetch(apiBase + path, options).then(function (response) {
@@ -31,12 +32,13 @@
     if (!apiBase || polling) return;
     var email = document.getElementById("pix-email").value.trim();
     var phone = document.getElementById("pix-phone").value.trim();
+    var password = document.getElementById("pix-password").value;
     submit.disabled = true;
     message("Gerando cobrança Pix…");
     request("/api/v1/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, phone: phone })
+      body: JSON.stringify({ email: email, phone: phone, password: password })
     }).then(function (payment) {
       activePaymentId = payment.id;
       copyField.value = payment.qr_code || "";
@@ -55,9 +57,23 @@
     if (!activePaymentId) { polling = false; return; }
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
-        if (payment.status === "approved") {
-          message("Pagamento aprovado. A liberação automática ainda está em homologação; procure o administrador.");
+        if (payment.status === "approved" && payment.provisioned) {
+          document.getElementById("username").value = document.getElementById("pix-phone").value;
+          document.getElementById("password").value = document.getElementById("pix-password").value;
+          message("Pagamento confirmado e acesso liberado. Entre com seu telefone e senha.");
           polling = false;
+          if (window.showTab) window.showTab("login-panel");
+          return;
+        }
+        if (payment.status === "approved" && !payment.provisioned) {
+          pollAttempts++;
+          if (pollAttempts >= 120) {
+            message("Pagamento aprovado, mas a liberação está demorando. Procure o administrador; não faça outro pagamento.");
+            polling = false;
+            return;
+          }
+          message("Pagamento aprovado. Estamos configurando seu acesso…");
+          window.setTimeout(pollStatus, 5000);
           return;
         }
         if (payment.status === "rejected" || payment.status === "expired" || payment.status === "refunded") {
