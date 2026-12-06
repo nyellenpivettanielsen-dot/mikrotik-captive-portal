@@ -22,7 +22,7 @@ Backend Go para rodar no Container ARMv5 do E50UG. O serviço fica dentro do Mik
 
 Use `config.example.env` como referência. Valores reais são configurados localmente no WinBox, nunca no GitHub.
 
-- `MP_ACCESS_TOKEN`: token privado de teste na primeira inicialização. Depois de salvo cifrado em state.json, o serviço carrega o token do estado local.
+- `Access Token Mercado Pago`: token privado de teste na primeira inicialização. Depois de salvo cifrado em state.json, o serviço carrega o token do estado local.
 - `DATA_ENCRYPTION_KEY`: Base64 de exatamente 32 bytes aleatórios para AES-256-GCM. Sem essa chave, senhas e tokens cifrados não podem ser recuperados.
 - `PORTAL_ORIGIN`: origem HTTPS exata do portal, sem barra final.
 - `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave TLS do serviço.
