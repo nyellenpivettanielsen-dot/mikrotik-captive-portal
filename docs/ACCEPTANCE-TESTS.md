@@ -43,6 +43,8 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar Access Token ausente do browser, portal e Git.
 - [ ] Confirmar que origem CORS diferente é rejeitada.
 - [ ] Confirmar que status é consultado no Mercado Pago, não aceito do browser.
+- [ ] Confirmar correspondência de payment ID, external_reference, valor de R$ 15,00 e moeda BRL.
+- [ ] Simular resposta perdida na criação e recuperar pelo external_reference.
 - [ ] Confirmar criação do usuário Hotspot só após aprovação.
 - [ ] Confirmar perfil plano-24h e shared-users=3.
 - [ ] Confirmar que usuário preexistente sem conta local é recusado.
@@ -65,10 +67,17 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Restringir REST por HTTPS, certificado, IP do container e firewall.
 - [ ] Confirmar usuário REST sem grupo full e sem acesso Winbox/SSH.
 - [ ] Confirmar que Access Token e senha REST não aparecem em logs/HTML/JS/Git.
+- [ ] Testar painel fora da allowlist (404), senha errada (401) e usuário autorizado.
+- [ ] Trocar token dentro da mesma conta e confirmar rotação dos pedidos em aberto.
+- [ ] Trocar para outra conta e confirmar que pedidos antigos mantêm a credencial cifrada anterior.
 - [ ] Confirmar backup seguro da chave AES e do banco.
+- [ ] Confirmar limpeza de QR/e-mail/senha transitória após provisionamento e janela de retenção de credenciais.
+- [ ] Confirmar que status sem mudança é limitado em memória e não gera gravação JSON a cada polling.
 - [ ] Confirmar retenção e ausência de escrita excessiva na NAND.
 - [ ] Testar falha de internet, Mercado Pago, DNS e reinício do serviço.
-- [ ] Testar estorno/chargeback (ainda não implementado; bloqueio para produção).
+- [ ] Testar reembolso/chargeback do primeiro de vários créditos e confirmar recálculo do prazo.
+- [ ] Testar reversão de um crédito quando ainda existe outro crédito válido e confirmar que o acesso continua.
+- [ ] Testar reativação/desativação RouterOS e repetição após falha REST.
 - [ ] Documentar rollback.
 
 ## Critério de liberação
