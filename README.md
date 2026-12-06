@@ -49,6 +49,13 @@ O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik 
 
 Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI bem-sucedido não equivale a teste no E50UG físico.
 
+## Scripts de implantação
+
+- routeros/07-enable-required-device-mode.rsc: ativa Hotspot e Container com confirmação física.
+- routeros/08-container-network-template.rsc: VETH isolada, NAT e encaminhamento da API local.
+- routeros/09-rest-certificate-template.rsc: CA interna para REST RouterOS.
+- routeros/10-rest-user-template.rsc: usuário REST dedicado, HTTPS-only e serviços legados desligados.
+
 ## Links
 
 - [Guia de preparação](docs/PRE-INSTALL-READINESS.md)
