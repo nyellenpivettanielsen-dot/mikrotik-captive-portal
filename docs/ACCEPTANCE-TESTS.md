@@ -24,7 +24,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar normalização do telefone em dígitos.
 - [ ] Testar senha incorreta e mensagens.
 - [ ] Confirmar arquivos JS/CSS locais.
-- [ ] Confirmar que o botão Pix fica desativado sem URL configurada.
+- [ ] Confirmar que o checkout permanece desabilitado sem token Mercado Pago no painel e habilita após configuração válida.
 - [ ] Confirmar que REST/Winbox/SSH não são acessíveis pela rede de clientes.
 
 ## C. Trial
