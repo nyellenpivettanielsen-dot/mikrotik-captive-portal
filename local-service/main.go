@@ -372,7 +372,13 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	passwordCipher := o.PasswordCipher
-	if acct, ok := a.store.getAccount(phone); ok && acct.PasswordCipher != "" { passwordCipher = acct.PasswordCipher }
+	if acct, ok := a.store.getAccount(phone); ok && acct.PasswordCipher != "" {
+		passwordCipher = acct.PasswordCipher
+		if o.Status == "approved" && o.Provisioned && !acct.ExpiresAt.After(time.Now().UTC()) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error":"não há cobrança ativa para esse telefone; faça uma nova compra se o acesso venceu"})
+			return
+		}
+	}
 	if passwordCipher == "" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"telefone ou senha não conferem"})
 		return
