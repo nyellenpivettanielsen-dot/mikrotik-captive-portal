@@ -464,30 +464,15 @@ func (a *app) reconcile(ctx context.Context) {
 				_ = a.store.put(o)
 			}
 		}
-		if o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute && o.ProviderID != "" {
-			token, tokenErr := a.tokenForOrder(o)
-			if tokenErr == nil {
-				if status, statusErr := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents); statusErr == nil {
-					if status == "pending" { status = "expired" }
+		if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, now) && o.ProviderID != "" {
+			token, err := a.tokenForOrder(o)
+			if err == nil {
+				status, err := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
+				if err == nil {
+					if status == "pending" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
 					_ = a.applyProviderStatus(ctx, o, status)
 					o.Status = status
 					o.LastProviderCheckAt = now
-				}
-			}
-		}
-		if o.Status == "pending" || o.Status == "approved" {
-			due := o.LastProviderCheckAt.IsZero()
-			if o.Status == "pending" && now.Sub(o.LastProviderCheckAt) >= 30*time.Second { due = true }
-			if o.Status == "approved" {
-				interval := 5*time.Minute
-				if !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt) { interval = 6*time.Hour }
-				if now.Sub(o.CreatedAt) > 180*24*time.Hour { due = false } else if now.Sub(o.LastProviderCheckAt) >= interval { due = true }
-			}
-			if due && o.ProviderID != "" {
-				token, err := a.tokenForOrder(o)
-				if err == nil {
-					status, err := a.payments.status(ctx, o.ProviderID, token)
-					if err == nil { _ = a.applyProviderStatus(ctx, o, status) }
 				}
 			}
 		}
