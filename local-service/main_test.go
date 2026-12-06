@@ -319,3 +319,28 @@ func TestStoreRotatesTokensOnlyForSameMerchantOrders(t *testing.T) {
 		t.Fatal("global merchant credential metadata was not updated")
 	}
 }
+
+
+func TestStoreSyncsCurrentAccountExpiryToAllApprovedCredits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "state.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	for _, o := range []order{
+		{PublicID:"a1", Phone:"51999998888", Status:"approved", AccessExpiresAt:time.Now()},
+		{PublicID:"a2", Phone:"51999998888", Status:"approved", AccessExpiresAt:time.Now()},
+		{PublicID:"b1", Phone:"51911112222", Status:"approved", AccessExpiresAt:time.Now()},
+	} {
+		if err := s.put(o); err != nil { t.Fatal(err) }
+	}
+	expiry := time.Now().UTC().Add(72*time.Hour)
+	acct := account{Phone:"51999998888", PasswordCipher:"cipher", ExpiresAt:expiry}
+	if err := s.putAccountWithPaymentExpiry(acct); err != nil { t.Fatal(err) }
+	for _, id := range []string{"a1","a2"} {
+		o, err := s.get(id)
+		if err != nil { t.Fatal(err) }
+		if !o.AccessExpiresAt.Equal(expiry) { t.Fatalf("%s expiry=%s want=%s", id, o.AccessExpiresAt, expiry) }
+	}
+	other, err := s.get("b1")
+	if err != nil { t.Fatal(err) }
+	if other.AccessExpiresAt.Equal(expiry) { t.Fatal("another phone's payment expiry was modified") }
+}
