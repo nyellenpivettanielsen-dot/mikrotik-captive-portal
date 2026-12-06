@@ -93,8 +93,8 @@ Antes da criação do Container, execute routeros/16-create-local-directories-te
 1. Confirmar WAN/LAN, bridge, DHCP, rotas, DNS, interface list WAN e método de autenticação do provedor.
 2. Fazer backup binário criptografado e cópia do estado atual para USB.
 3. Confirmar prefixo NAND persistente e medir espaço.
-4. Ativar hotspot=yes, container=yes e scheduler=yes em device-mode com routeros/07; confirmar fisicamente dentro de 5 minutos por ciclo de energia.
-5. Instalar pacote Container compatível com RouterOS e arquitetura ARM.
+4. Instalar primeiro o pacote extra container-7.20.8-arm.npk, correspondente ao RouterOS 7.20.8 e plataforma arm.
+5. Ativar hotspot=yes, container=yes e scheduler=yes em device-mode com routeros/07; seguir o prompt de confirmação física (toque breve no RESET, sem segurar para reset de fábrica).
 6. Criar diretórios rootfs, data e certs na NAND.
 7. Depois de WAN/DNS, executar script 11 para NTP e fuso de São Paulo.
 8. Executar script 12 para IP Cloud/ACME; aguardar certificado válido.
