@@ -28,7 +28,7 @@ A MikroTik recomenda armazenamento externo e desaconselha volumes de container n
 - Rotina de 15 segundos consulta pagamentos pendentes e tenta provisionamento novamente.
 - Rotina desabilita usuário e remove sessões ao alcançar o vencimento absoluto.
 
-O portal possui interface de checkout, mas a URL da API permanece vazia e o botão desativado até validar VETH, NAT, firewall, CORS e certificado.
+O portal possui interface de checkout, mas a URL da API permanece vazia e o botão desativado até validar HTTPS confiável no portal e na API, VETH, NAT, firewall e CORS. O serviço não inicia em HTTP e exige certificado/chave TLS.
 
 ## Limite do REST RouterOS
 A REST API usa HTTP Basic e deve ser chamada somente pelo backend local, nunca por JavaScript público. A documentação informa que o REST não oferece CORS/preflight para uso direto do navegador. O serviço usa HTTPS com validação de certificado e usuário dedicado. A política `write` é ampla; restringir o usuário por IP /32, o serviço `www-ssl` por origem e firewall.
