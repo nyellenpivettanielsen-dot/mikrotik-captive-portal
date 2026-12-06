@@ -21,7 +21,7 @@ O RouterOS nativo pode hospedar arquivos, executar scripts, chamar serviços HTT
 
 Por isso, o fluxo integral automático — cliente gera Pix, recebe QR Code, o roteador consulta a aprovação e libera o usuário — **não pode ser considerado seguro e implementado apenas com HTML/JS público + RouterOS nativo**, sem uma camada autenticada de execução. Não colocaremos Access Token do Mercado Pago nem credenciais REST no portal.
 
-A opção sem backend externo pode manter o roteador como único host, mas exige um mecanismo de acionamento seguro ainda a ser validado no equipamento. Até lá, os arquivos de configuração deste repositório são uma base controlada, não uma instalação automática de pagamentos.
+Foi escolhida a tentativa de um serviço local dentro do E50UG, sem VPS. O repositório agora contém um protótipo Go para linux/arm/v5 que cria cobranças Pix e consulta status no Mercado Pago. O protótipo ainda não provisiona usuários, não aplica vencimento absoluto e não inclui painel administrativo. A CPU EN7562CT restringe imagens a arm32v5; a MikroTik recomenda armazenamento externo e desaconselha volumes na NAND. Não habilitar containers antes de verificar espaço livre, pacote e tamanho da imagem. Consulte docs/LOCAL-CONTAINER-FEASIBILITY.md e local-service/README.md.
 
 ## Estrutura
 
