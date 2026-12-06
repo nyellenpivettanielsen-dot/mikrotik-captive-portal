@@ -60,6 +60,12 @@
   function pollStatus() {
     if (!activePaymentId || !polling) { polling = false; return; }
     if (Date.now() >= pollDeadline) {
+      message("A consulta automática foi pausada após 10 minutos. O pagamento pode ter sido concluído; confira o status com o administrador antes de pagar novamente.");
+      polling = false;
+      submit.disabled = false;
+      return;
+    }
+    if (Date.now() >= pollDeadline) {
       message("A consulta automática foi pausada após 10 minutos. Não pague novamente sem conferir o status desta cobrança com o administrador.");
       polling = false;
       submit.disabled = false;
@@ -76,12 +82,6 @@
           return;
         }
         if (payment.status === "approved" && !payment.provisioned) {
-          pollAttempts++;
-          if (pollAttempts >= 120) {
-            message("Pagamento aprovado. Estamos aguardando a conclusão da liberação. Não faça outro pagamento.");
-            polling = false;
-            return;
-          }
           message("Pagamento aprovado. Estamos configurando seu acesso…");
           window.setTimeout(pollStatus, 5000);
           return;
