@@ -2,23 +2,25 @@
 
 | Requisito | Meta | Estado real | Observação |
 |---|---|---|---|
-| Hospedagem | NAND interna, sem USB/VPS | Parcial | Arquivos pequenos podem ser hospedados; validar espaço livre no equipamento |
-| Portal em português | Cadastro/login/trial | Parcial | Login e Trial condicional implementados; sem cadastro transacional |
-| Preço | R$ 15,00 | Definido | Valor não está ligado a uma cobrança real |
-| Plano | 24 horas corridas | Pendente | session-timeout não equivale à validade comercial |
-| Velocidade | Sem limite | Parcial | Perfil não define rate-limit; filas e limites globais existentes precisam ser inspecionados |
-| Até 3 aparelhos | 3 sessões simultâneas | Parcial | shared-users=3 limita sessões simultâneas do mesmo usuário, não garante vínculo permanente por MAC |
-| Trial | 10 minutos, reset 1 dia | Script criado | Trial padrão é iniciado pelo link de Trial, não pelo clique de solicitar Pix |
-| Novo cadastro | Telefone + senha | Pendente | Requer canal seguro de criação e validação |
-| Pix QR Code | Gerar cobrança Mercado Pago | Protótipo local | API Go cria cobrança e devolve QR; painel visual adicionado, mas desativado até configurar endpoint e homologar |
-| Pix copia e cola | Exibir payload | Protótipo local | Painel visual prevê copia e cola; endpoint ainda não configurado |
-| Confirmação | Polling/status approved | Protótipo local | Serviço consulta API MP; ainda não aciona liberação de acesso |
-| Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS cria/atualiza usuário após consulta server-side; requer homologação física e usuário REST dedicado |
-| Renovação | Somar 24h ao vencimento atual | Pendente | Exige persistência transacional e timestamp absoluto |
-| Troca de conta MP | Painel admin | Pendente/bloqueado | Página estática não pode salvar segredo com segurança sem backend |
-| Administração | Clientes, pagamentos, dispositivos | Parcial | RouterOS Winbox já mostra sessões/leases; painel próprio ainda não existe |
-| Atualização | GitHub | Parcial | Branch e PR criados; atualização no roteador deve ser manual e autenticada |
-| Independência | Operar sem GitHub | Definido | GitHub não deve participar do runtime |
+| Hospedagem | Dentro do E50UG, sem VPS | Experimental | Container arm32v5; NAND interna não recomendada pela MikroTik |
+| Portal | Português, login e checkout | Parcial | Login CHAP e painel Pix; endpoint permanece desativado |
+| Preço | R$ 15,00 | Implementado no serviço | 1500 centavos fixos no backend |
+| Plano | 24 horas corridas | Protótipo implementado | Timestamp absoluto, não depende de session-timeout |
+| Velocidade | Sem limite | Parcial | Perfil sem rate-limit; filas/limites globais do roteador precisam ser inspecionados |
+| Até 3 aparelhos | 3 sessões simultâneas | Script criado | shared-users=3 no perfil; não é vínculo permanente por MAC |
+| Trial | 10 min, reset 1 dia | Script criado | Trial RouterOS independente da compra Pix |
+| Cadastro | Telefone + senha | Protótipo implementado | Usuário criado somente após aprovação; senha cifrada em repouso |
+| Pix | Criar cobrança | Protótipo implementado | Mercado Pago API, preço definido no servidor |
+| QR Code/copia e cola | Mostrar ao cliente | UI criada, desativada | Requer URL local e homologação |
+| Confirmação | Validar pagamento | Protótipo implementado | Serviço consulta Mercado Pago; browser não informa aprovação |
+| Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS com usuário dedicado; não testado no hardware |
+| Renovação | Somar 24h ao vencimento | Protótipo implementado | Requer mesma senha; não testado em cenários concorrentes/reboot |
+| Expiração | Desabilitar e desconectar | Protótipo implementado | Worker periódico; testar NTP e reinicialização |
+| Troca de conta MP | Painel administrativo | Pendente | Não expor Access Token no portal |
+| Estorno/chargeback | Revogar acesso | Pendente | Ainda não sincroniza reversões após aprovação |
+| Dados | Persistência local | Parcial | JSON atômico; sem banco transacional/retention |
+| CI ARMv5 | Testes e imagem | CI configurado | Artefato temporário, sem publicação de imagem |
+| Produção | Operação segura | Não aprovado | Depende de preflight, homologação e testes físicos |
 
-## Critérios para declarar pronto
-Nenhum item financeiro pode ser marcado como concluído sem teste real em ambiente de homologação e confirmação server-side. Ver docs/ACCEPTANCE-TESTS.md.
+## Critérios para liberar produção
+Aprovar todos os testes de `docs/ACCEPTANCE-TESTS.md`, confirmar espaço/armazenamento e segurança no E50UG, validar pagamentos com credenciais de teste e concluir painel/chargeback/backup. Não aceitar pagamentos reais antes disso.
