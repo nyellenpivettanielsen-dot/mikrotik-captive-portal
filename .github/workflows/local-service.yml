@@ -28,8 +28,10 @@ jobs:
         with:
           go-version: "1.23.x"
           cache-dependency-path: local-service/go.mod
-      - name: Check portal JavaScript syntax
-        run: node --check ../hotspot/pix-checkout.js
+      - name: Check portal files and JavaScript syntax
+        run: |
+          test -f ../hotspot/pix-config.js
+          node --check ../hotspot/pix-checkout.js
       - name: Format Go source
         run: gofmt -w .
       - name: Unit tests
