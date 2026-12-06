@@ -412,7 +412,7 @@ func (a *app) provisionOrder(ctx context.Context, o order) error {
 	if err != nil { return err }
 	acct.RouterOSUserID = userID
 	acct.Disabled = false
-	if err := a.store.putAccount(acct); err != nil { return err }
+	if err := a.store.putAccountWithPaymentExpiry(acct); err != nil { return err }
 	current.AccessExpiresAt = acct.ExpiresAt
 	current.Provisioned = true
 	current.ProvisioningError = ""
@@ -525,10 +525,14 @@ func (a *app) reconcile(ctx context.Context) {
 
 
 func (a *app) providerCheckDue(o order, now time.Time) bool {
-	if o.Status == "approved" && now.Sub(o.CreatedAt) > 180*24*time.Hour { return false }
+	if o.Status == "approved" {
+		reconciliationEnd := o.AccessExpiresAt
+		if reconciliationEnd.IsZero() { reconciliationEnd = o.CreatedAt }
+		if now.After(reconciliationEnd.Add(180*24*time.Hour)) { return false }
+	}
 	interval := 30*time.Second
 	if o.Status == "approved" {
-		interval = 15*time.Minute
+		interval = time.Hour
 		currentExpiry := o.AccessExpiresAt
 		if a.store != nil {
 			if acct, ok := a.store.getAccount(o.Phone); ok { currentExpiry = acct.ExpiresAt }
