@@ -7,18 +7,21 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 const mpBaseURL = "https://api.mercadopago.com"
 
 type paymentClient struct {
+	mu sync.RWMutex
 	token string
 	http *http.Client
-	priceCents string
+	priceCents int64
 }
 
 type mpCreateResponse struct {
@@ -35,18 +38,27 @@ type mpCreateResponse struct {
 
 type mpStatusResponse struct { Status string `json:"status"` }
 
+type mpAccountResponse struct {
+	ID int64 `json:"id"`
+	Nickname string `json:"nickname"`
+	Email string `json:"email"`
+}
+
 type order struct {
 	PublicID string `json:"public_id"`
 	ProviderID string `json:"provider_id"`
-	Email string `json:"email"`
 	Phone string `json:"phone"`
-	PasswordCipher string `json:"password_cipher"`
+	Email string `json:"email,omitempty"`
+	PasswordCipher string `json:"password_cipher,omitempty"`
+	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
 	Status string `json:"status"`
 	AmountCents int64 `json:"amount_cents"`
-	QRCode string `json:"qr_code"`
-	QRCodeBase64 string `json:"qr_code_base64"`
-	TicketURL string `json:"ticket_url"`
+	QRCode string `json:"qr_code,omitempty"`
+	QRCodeBase64 string `json:"qr_code_base64,omitempty"`
+	TicketURL string `json:"ticket_url,omitempty"`
 	AccessExpiresAt time.Time `json:"access_expires_at,omitempty"`
+	ApprovedAt time.Time `json:"approved_at,omitempty"`
+	ReversedAt time.Time `json:"reversed_at,omitempty"`
 	LastProviderCheckAt time.Time `json:"last_provider_check_at,omitempty"`
 	Provisioned bool `json:"provisioned"`
 	ProvisioningError string `json:"provisioning_error,omitempty"`
@@ -58,68 +70,127 @@ type createPaymentBody struct {
 	TransactionAmount float64 `json:"transaction_amount"`
 	Description string `json:"description"`
 	PaymentMethodID string `json:"payment_method_id"`
-	Payer struct { Email string `json:"email"`; Identification struct { Type string `json:"type"`; Number string `json:"number"` } `json:"identification"` } `json:"payer"`
+	Payer struct {
+		Email string `json:"email"`
+		Identification struct {
+			Type string `json:"type"`
+			Number string `json:"number"`
+		} `json:"identification"`
+	} `json:"payer"`
 	ExternalReference string `json:"external_reference"`
 	DateOfExpiration string `json:"date_of_expiration"`
 }
 
-func (p *paymentClient) create(ctx context.Context,req createPaymentRequest) (order,error) {
-	cents,err:=strconv.ParseInt(p.priceCents,10,64)
-	if err!=nil || cents<100 { return order{},fmt.Errorf("invalid PRICE_CENTS") }
-	id,err:=randomID()
-	if err!=nil { return order{},err }
-	body:=createPaymentBody{TransactionAmount:float64(cents)/100,Description:"Acesso Hotspot — 24 horas",PaymentMethodID:"pix",ExternalReference:id,DateOfExpiration:time.Now().UTC().Add(30*time.Minute).Format(time.RFC3339)}
-	body.Payer.Email=req.Email
-	body.Payer.Identification.Type="CPF"
-	body.Payer.Identification.Number=req.CPF
-	raw,err:=json.Marshal(body)
-	if err!=nil { return order{},err }
-	httpReq,err:=http.NewRequestWithContext(ctx,http.MethodPost,mpBaseURL+"/v1/payments",bytes.NewReader(raw))
-	if err!=nil { return order{},err }
-	httpReq.Header.Set("Authorization","Bearer "+p.token)
-	httpReq.Header.Set("Content-Type","application/json")
-	httpReq.Header.Set("X-Idempotency-Key",id)
-	resp,err:=p.http.Do(httpReq)
-	if err!=nil { return order{},err }
-	defer resp.Body.Close()
-	if resp.StatusCode<200 || resp.StatusCode>=300 { return order{},fmt.Errorf("Mercado Pago create returned HTTP %d",resp.StatusCode) }
-	var result mpCreateResponse
-	if err:=json.NewDecoder(resp.Body).Decode(&result); err!=nil { return order{},err }
-	if result.ID==0 || result.PointOfInteraction.TransactionData.QRCode=="" { return order{},fmt.Errorf("provider response missing Pix data") }
-	now:=time.Now().UTC()
-	return order{PublicID:id,ProviderID:strconv.FormatInt(result.ID,10),Email:req.Email,Phone:req.Phone,
-		Status:normalizeStatus(result.Status),AmountCents:cents,QRCode:result.PointOfInteraction.TransactionData.QRCode,
-		QRCodeBase64:result.PointOfInteraction.TransactionData.QRCodeBase64,TicketURL:result.PointOfInteraction.TransactionData.TicketURL,
-		CreatedAt:now,UpdatedAt:now},nil
+func (p *paymentClient) setToken(token string) {
+	p.mu.Lock()
+	p.token = strings.TrimSpace(token)
+	p.mu.Unlock()
 }
 
-func (p *paymentClient) status(ctx context.Context,providerID string) (string,error) {
-	req,err:=http.NewRequestWithContext(ctx,http.MethodGet,mpBaseURL+"/v1/payments/"+providerID,nil)
-	if err!=nil { return "",err }
-	req.Header.Set("Authorization","Bearer "+p.token)
-	resp,err:=p.http.Do(req)
-	if err!=nil { return "",err }
+func (p *paymentClient) currentToken() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.token
+}
+
+func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, publicID, token string) (order, error) {
+	if token == "" { return order{}, fmt.Errorf("Mercado Pago token is not configured") }
+	if p.priceCents < 100 { return order{}, fmt.Errorf("invalid PRICE_CENTS") }
+	body := createPaymentBody{
+		TransactionAmount: float64(p.priceCents)/100,
+		Description: "Acesso Hotspot — 24 horas",
+		PaymentMethodID: "pix",
+		ExternalReference: publicID,
+		DateOfExpiration: time.Now().UTC().Add(30*time.Minute).Format(time.RFC3339),
+	}
+	body.Payer.Email = req.Email
+	body.Payer.Identification.Type = "CPF"
+	body.Payer.Identification.Number = req.CPF
+	raw, err := json.Marshal(body)
+	if err != nil { return order{}, err }
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, mpBaseURL+"/v1/payments", bytes.NewReader(raw))
+	if err != nil { return order{}, err }
+	httpReq.Header.Set("Authorization", "Bearer "+token)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-Idempotency-Key", publicID)
+	resp, err := p.http.Do(httpReq)
+	if err != nil { return order{}, err }
 	defer resp.Body.Close()
-	if resp.StatusCode<200 || resp.StatusCode>=300 { return "",fmt.Errorf("Mercado Pago status returned HTTP %d",resp.StatusCode) }
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return order{}, fmt.Errorf("Mercado Pago create returned HTTP %d", resp.StatusCode)
+	}
+	var result mpCreateResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1024*1024)).Decode(&result); err != nil { return order{}, err }
+	if result.ID == 0 || result.PointOfInteraction.TransactionData.QRCode == "" {
+		return order{}, fmt.Errorf("provider response missing Pix data")
+	}
+	now := time.Now().UTC()
+	status := normalizeStatus(result.Status)
+	o := order{
+		PublicID: publicID, ProviderID: strconv.FormatInt(result.ID, 10),
+		Email: req.Email, Phone: req.Phone, Status: status,
+		AmountCents: p.priceCents,
+		QRCode: result.PointOfInteraction.TransactionData.QRCode,
+		QRCodeBase64: result.PointOfInteraction.TransactionData.QRCodeBase64,
+		TicketURL: result.PointOfInteraction.TransactionData.TicketURL,
+		CreatedAt: now, UpdatedAt: now,
+	}
+	if status == "approved" { o.ApprovedAt = now }
+	return o, nil
+}
+
+func (p *paymentClient) status(ctx context.Context, providerID, token string) (string, error) {
+	if token == "" { return "", fmt.Errorf("payment credential unavailable") }
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mpBaseURL+"/v1/payments/"+providerID, nil)
+	if err != nil { return "", err }
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := p.http.Do(req)
+	if err != nil { return "", err }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("Mercado Pago status returned HTTP %d", resp.StatusCode)
+	}
 	var result mpStatusResponse
-	if err:=json.NewDecoder(resp.Body).Decode(&result); err!=nil { return "",err }
-	return normalizeStatus(result.Status),nil
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&result); err != nil { return "", err }
+	return normalizeStatus(result.Status), nil
+}
+
+func (p *paymentClient) validateToken(ctx context.Context, token string) (mpAccountResponse, error) {
+	if token == "" { return mpAccountResponse{}, fmt.Errorf("token is empty") }
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mpBaseURL+"/users/me", nil)
+	if err != nil { return mpAccountResponse{}, err }
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := p.http.Do(req)
+	if err != nil { return mpAccountResponse{}, err }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return mpAccountResponse{}, fmt.Errorf("Mercado Pago rejected the credential (HTTP %d)", resp.StatusCode)
+	}
+	var account mpAccountResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&account); err != nil { return mpAccountResponse{}, err }
+	if account.ID == 0 { return mpAccountResponse{}, fmt.Errorf("Mercado Pago returned no account ID") }
+	return account, nil
 }
 
 func normalizeStatus(s string) string {
 	switch strings.ToLower(s) {
-	case "approved": return "approved"
-	case "cancelled","rejected": return "rejected"
-	case "refunded","charged_back": return "refunded"
-	case "expired": return "expired"
-	default: return "pending"
+	case "approved":
+		return "approved"
+	case "cancelled", "rejected":
+		return "rejected"
+	case "refunded", "charged_back", "partially_refunded":
+		return "refunded"
+	case "expired":
+		return "expired"
+	default:
+		return "pending"
 	}
 }
 
-func randomID() (string,error) {
-	b:=make([]byte,24)
-	if _,err:=rand.Read(b); err!=nil { return "",err }
-	return hex.EncodeToString(b),nil
+func randomID() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil { return "", err }
+	return hex.EncodeToString(b), nil
 }
 
 type publicPaymentResponse struct {
@@ -136,7 +207,10 @@ type publicPaymentResponse struct {
 
 func publicPayment(o order) publicPaymentResponse {
 	var expiry *time.Time
-	if !o.AccessExpiresAt.IsZero() { expiry=&o.AccessExpiresAt }
-	return publicPaymentResponse{ID:o.PublicID,Status:o.Status,AmountCents:o.AmountCents,QRCode:o.QRCode,
-		QRCodeBase64:o.QRCodeBase64,TicketURL:o.TicketURL,Provisioned:o.Provisioned,AccessExpiresAt:expiry,CreatedAt:o.CreatedAt}
+	if !o.AccessExpiresAt.IsZero() { expiry = &o.AccessExpiresAt }
+	return publicPaymentResponse{
+		ID:o.PublicID, Status:o.Status, AmountCents:o.AmountCents,
+		QRCode:o.QRCode, QRCodeBase64:o.QRCodeBase64, TicketURL:o.TicketURL,
+		Provisioned:o.Provisioned, AccessExpiresAt:expiry, CreatedAt:o.CreatedAt,
+	}
 }
