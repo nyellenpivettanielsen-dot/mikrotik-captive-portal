@@ -62,6 +62,12 @@ $(endif)
 <p class="help">Se já tiver uma conta, use o mesmo telefone e a mesma senha para renovar o acesso.</p>
 <button class="submit" id="pix-submit" type="submit" disabled>Pix ainda não configurado</button>
 </form>
+<div class="notice"><strong>Já gerou um Pix?</strong> Se fechou a página ou perdeu o QR Code, informe o mesmo telefone e senha para recuperar a cobrança.</div>
+<form id="pix-recover-form">
+<label class="field-label" for="pix-recover-phone">Telefone / WhatsApp</label><input class="field" id="pix-recover-phone" name="phone" type="tel" placeholder="DDD + telefone" autocomplete="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" minlength="10" maxlength="13" required>
+<label class="field-label" for="pix-recover-password">Senha da compra</label><input class="field" id="pix-recover-password" name="password" type="password" placeholder="A mesma senha informada na compra" autocomplete="current-password" minlength="8" maxlength="72" required>
+<button class="submit" id="pix-recover-submit" type="submit" disabled>Recuperar Pix / consultar pagamento</button>
+</form>
 <div id="pix-result" class="notice" aria-live="polite">Módulo Pix em homologação. O botão será habilitado após configurar e validar o serviço local no roteador.</div>
 <div id="pix-qr-wrap" hidden>
 <img id="pix-qr" alt="QR Code Pix" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px">
