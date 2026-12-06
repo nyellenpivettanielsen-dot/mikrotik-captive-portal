@@ -84,7 +84,7 @@ Use local-service/config.example.env. Valores reais são inseridos no WinBox, nu
 - ADMIN_PASSWORD: senha forte de 16+ caracteres.
 - ADMIN_ALLOWED_CIDRS: IP/CIDR exclusivo de administração, nunca a rede Hotspot.
 
-## Ordem de implantação
+Antes da criação do Container, execute routeros/16-create-local-directories-template.rsc. Ele detecta flash/ e copia a pasta Hotspot atual para portal/ sem sobrescrever o original. Faça upload dos arquivos do projeto na cópia e use routeros/17-hotspot-html-directory-template.rsc para apontar html-directory.\n\n## Ordem de implantação
 
 1. Confirmar WAN/LAN, bridge, DHCP, rotas, DNS, interface list WAN e método de autenticação do provedor.
 2. Fazer backup binário criptografado e cópia do estado atual para USB.
