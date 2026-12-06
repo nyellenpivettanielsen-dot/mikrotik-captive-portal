@@ -362,7 +362,7 @@ func TestPaymentCreateAndStatusValidateMerchantResponse(t *testing.T) {
 		case r.Method == http.MethodGet && r.URL.Path == "/v1/payments/12345":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":12345, "status":"approved", "external_reference":"order-1",
-				"transaction_amount":15.0, "currency_id":"BRL",
+				"transaction_amount":15.0, "currency_id":"BRL", "date_approved":"2026-12-05T12:00:00.000-03:00",
 			})
 		default:
 			http.NotFound(w, r)
@@ -373,9 +373,10 @@ func TestPaymentCreateAndStatusValidateMerchantResponse(t *testing.T) {
 	created, err := client.create(context.Background(), createPaymentRequest{Email:"test@example.com", CPF:"52998224725"}, "order-1", "test-token")
 	if err != nil { t.Fatal(err) }
 	if created.ProviderID != "12345" || created.QRCode != "pix-copy" { t.Fatalf("unexpected created order: %+v", created) }
-	status, err := client.status(context.Background(), "12345", "test-token", "order-1", 1500)
+	status, approvedAt, err := client.status(context.Background(), "12345", "test-token", "order-1", 1500)
 	if err != nil || status != "approved" { t.Fatalf("status=%q err=%v", status, err) }
-	if _, err := client.status(context.Background(), "12345", "test-token", "different-order", 1500); err == nil {
+	if approvedAt.IsZero() || approvedAt.UTC().Format(time.RFC3339) != "2026-12-05T15:00:00Z" { t.Fatalf("unexpected provider approval time: %s", approvedAt) }
+	if _, _, err := client.status(context.Background(), "12345", "test-token", "different-order", 1500); err == nil {
 		t.Fatal("payment status accepted a mismatched external reference")
 	}
 }
@@ -389,7 +390,7 @@ func TestPaymentStatusRejectsWrongAmountOrCurrency(t *testing.T) {
 	}))
 	defer server.Close()
 	client := &paymentClient{baseURL:server.URL, http:server.Client()}
-	if _, err := client.status(context.Background(), "55", "token", "order-55", 1500); err == nil {
+	if _, _, err := client.status(context.Background(), "55", "token", "order-55", 1500); err == nil {
 		t.Fatal("payment with wrong amount was accepted")
 	}
 }
