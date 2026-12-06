@@ -87,7 +87,9 @@ O modelo completo está em `local-service/config.example.env`. Valores reais sã
 9. Instalar portal Hotspot e testar tudo por notebook ligado por cabo.
 10. Só depois conectar o roteador Wi-Fi em modo AP/Bridge.
 
-Ajuste de horário: depois de WAN/DNS, execute routeros/11-time-sync-template.rsc e confirme sincronização NTP antes de testar validade de 24 horas.\n\n## Backup USB
+Ajuste de horário: depois de WAN/DNS, execute routeros/11-time-sync-template.rsc e confirme sincronização NTP antes de testar validade de 24 horas.
+
+## Backup USB
 
 O backup deve conter:
 - backup binário RouterOS com senha forte;
