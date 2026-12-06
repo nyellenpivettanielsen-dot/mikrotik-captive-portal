@@ -321,7 +321,7 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 		(o.Status == "approved" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 5*time.Minute)) {
 		token, tokenErr := a.tokenForOrder(o)
 		if tokenErr == nil && o.ProviderID != "" {
-			status, statusErr := a.payments.status(r.Context(), o.ProviderID, token)
+			status, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
 			if statusErr == nil { _ = a.applyProviderStatus(r.Context(), o, status); o, _ = a.store.get(o.PublicID) }
 		}
 	}
@@ -461,7 +461,7 @@ func (a *app) reconcile(ctx context.Context) {
 		if o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute && o.ProviderID != "" {
 			token, tokenErr := a.tokenForOrder(o)
 			if tokenErr == nil {
-				if status, statusErr := a.payments.status(ctx, o.ProviderID, token); statusErr == nil {
+				if status, statusErr := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents); statusErr == nil {
 					if status == "pending" { status = "expired" }
 					_ = a.applyProviderStatus(ctx, o, status)
 					o.Status = status
