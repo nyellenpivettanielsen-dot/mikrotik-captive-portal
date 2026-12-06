@@ -83,8 +83,14 @@ func (c *routerOSClient) upsertUser(ctx context.Context, username, password, pro
 	body := map[string]string{"name":username,"password":password,"profile":profile,"comment":comment,"disabled":"false"}
 	if existingID != "" {
 		if !routerIDPattern.MatchString(existingID) { return "",fmt.Errorf("invalid RouterOS user identifier") }
-		if err := c.request(ctx,http.MethodPatch,"/ip/hotspot/user/"+existingID,body,nil); err != nil { return "",err }
-		return existingID,nil
+		if err := c.request(ctx,http.MethodPatch,"/ip/hotspot/user/"+existingID,body,nil); err == nil { return existingID,nil }
+		// Recover if a previously stored RouterOS record ID was removed and recreated.
+		currentID,findErr:=c.findUser(ctx,username)
+		if findErr!=nil { return "",findErr }
+		if currentID!="" {
+			if err:=c.request(ctx,http.MethodPatch,"/ip/hotspot/user/"+currentID,body,nil); err!=nil { return "",err }
+			return currentID,nil
+		}
 	}
 	id, err := c.findUser(ctx,username)
 	if err != nil { return "",err }
