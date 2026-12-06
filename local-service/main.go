@@ -29,6 +29,7 @@ type app struct {
 	adminCIDRs []*net.IPNet
 	limiter *rateLimiter
 	pollLimiter *rateLimiter
+	recoverLimiter *rateLimiter
 	adminLimiter *rateLimiter
 	createMu sync.Mutex
 	billingMu sync.Mutex
@@ -93,6 +94,7 @@ func main() {
 		adminPassword: adminPassword, adminCIDRs: adminCIDRs,
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
+		recoverLimiter: newRateLimiter(5, time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
 		providerChecks: make(map[string]time.Time),
 	}
@@ -101,6 +103,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("POST /api/v1/payments", a.createPayment)
+	mux.HandleFunc("POST /api/v1/payments/recover", a.recoverPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
 	mux.Handle("GET /admin", a.adminOnly(http.HandlerFunc(a.adminPage)))
 	mux.Handle("GET /admin/api/status", a.adminOnly(http.HandlerFunc(a.adminStatus)))
@@ -194,6 +197,12 @@ func (a *app) cors(next http.Handler) http.Handler {
 
 func (a *app) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status":"ok"})
+}
+
+
+type recoverPaymentRequest struct {
+	Phone string `json:"phone"`
+	Password string `json:"password"`
 }
 
 type createPaymentRequest struct {
@@ -325,6 +334,74 @@ func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	found.AmountCents = o.AmountCents
 	if err := a.store.put(found); err != nil { return o, err }
 	return found, nil
+}
+
+
+func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
+	if !a.recoverLimiter.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas tentativas; aguarde antes de tentar novamente"})
+		return
+	}
+	var req recoverPaymentRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8*1024)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return
+	}
+	phone := normalizePhone(req.Phone)
+	if len(phone) < 10 || len(phone) > 13 || len(req.Password) < 8 || len(req.Password) > 72 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"telefone ou senha inválidos"})
+		return
+	}
+	a.billingMu.Lock()
+	defer a.billingMu.Unlock()
+	o, err := a.store.latestRecoverableOrder(phone)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error":"não encontramos uma cobrança ativa para esse telefone"})
+		return
+	}
+	passwordCipher := o.PasswordCipher
+	if acct, ok := a.store.getAccount(phone); ok && acct.PasswordCipher != "" { passwordCipher = acct.PasswordCipher }
+	if passwordCipher == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"telefone ou senha não conferem"})
+		return
+	}
+	storedPassword, err := a.vault.open(passwordCipher)
+	if err != nil || subtle.ConstantTimeCompare([]byte(storedPassword), []byte(req.Password)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"telefone ou senha não conferem"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	if o.Status == "creating" && time.Since(o.CreatedAt) > 5*time.Minute {
+		if err := a.recoverCreating(ctx, o); err != nil && isPermanentProviderError(err) {
+			o.Status = "creation_failed"
+			o.ProvisioningError = "Mercado Pago recusou a credencial; revise a configuração administrativa."
+			_ = a.store.put(o)
+		}
+		o, _ = a.store.get(o.PublicID)
+	}
+	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) && o.ProviderID != "" {
+		token, tokenErr := a.tokenForOrder(o)
+		if tokenErr == nil {
+			status, approvedAt, statusErr := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
+			if statusErr == nil {
+				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+				_ = a.applyProviderStatus(ctx, o, status, approvedAt)
+			}
+		}
+		o, _ = a.store.get(o.PublicID)
+	}
+	if o.Status == "creation_failed" || o.Status == "expired" || o.Status == "rejected" || o.Status == "refunded" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error":"essa cobrança não está mais ativa; se houve débito, procure o administrador antes de pagar novamente"})
+		return
+	}
+	writeJSON(w, http.StatusOK, publicPayment(o))
+}
+
+func isPermanentProviderError(err error) bool {
+	if err == nil { return false }
+	message := err.Error()
+	return strings.Contains(message, "HTTP 400") || strings.Contains(message, "HTTP 401") || strings.Contains(message, "HTTP 403")
 }
 
 func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
