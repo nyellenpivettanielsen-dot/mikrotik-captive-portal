@@ -145,7 +145,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	body.Payer.Identification.Number = req.CPF
 	raw, err := json.Marshal(body)
 	if err != nil { return order{}, err }
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, mpBaseURL+"/v1/payments", bytes.NewReader(raw))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, p.baseURLValue()+"/v1/payments", bytes.NewReader(raw))
 	if err != nil { return order{}, err }
 	httpReq.Header.Set("Authorization", "Bearer "+token)
 	httpReq.Header.Set("Content-Type", "application/json")
@@ -180,7 +180,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 
 func (p *paymentClient) status(ctx context.Context, providerID, token, expectedReference string, expectedAmount int64) (string, error) {
 	if token == "" { return "", fmt.Errorf("payment credential unavailable") }
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mpBaseURL+"/v1/payments/"+providerID, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURLValue()+"/v1/payments/"+providerID, nil)
 	if err != nil { return "", err }
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := p.http.Do(req)
@@ -236,7 +236,7 @@ func (p *paymentClient) findByExternalReference(ctx context.Context, reference, 
 
 func (p *paymentClient) validateToken(ctx context.Context, token string) (mpAccountResponse, error) {
 	if token == "" { return mpAccountResponse{}, fmt.Errorf("token is empty") }
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, mpBaseURL+"/users/me", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURLValue()+"/users/me", nil)
 	if err != nil { return mpAccountResponse{}, err }
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := p.http.Do(req)
