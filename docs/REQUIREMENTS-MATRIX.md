@@ -1,30 +1,34 @@
 # Matriz de requisitos — Hotspot Pix E50UG
 
-| Requisito | Meta | Estado real | Observação |
+| Requisito | Meta | Estado do código | Validação ainda necessária |
 |---|---|---|---|
-| Hospedagem | Dentro do E50UG, sem VPS | Experimental | Container arm32v5; NAND interna não recomendada pela MikroTik |
-| Portal | Português, login e checkout | Parcial | Login CHAP e painel Pix; endpoint permanece desativado |
-| Preço | R$ 15,00 | Implementado no serviço | 1500 centavos fixos no backend |
-| Plano | 24 horas corridas | Protótipo implementado | Timestamp absoluto, não depende de session-timeout |
-| Velocidade | Sem limite | Parcial | Perfil sem rate-limit; filas/limites globais do roteador precisam ser inspecionados |
-| Até 3 aparelhos | 3 sessões simultâneas | Script criado | shared-users=3 no perfil; não é vínculo permanente por MAC |
-| Trial | 10 min, reset 1 dia | Script criado | Trial RouterOS independente da compra Pix |
-| Cadastro | Telefone + senha | Protótipo implementado | Usuário criado somente após aprovação; senha cifrada em repouso |
-| Pix | Criar cobrança | Protótipo implementado | Mercado Pago API, preço definido no servidor |
-| QR Code/copia e cola | Mostrar ao cliente | UI criada, desativada | Requer URL local e homologação |
-| Confirmação | Validar pagamento | Protótipo implementado | Serviço consulta Mercado Pago; browser não informa aprovação |
-| Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS com usuário dedicado; não testado no hardware |
-| Renovação | Somar 24h ao vencimento | Protótipo implementado | Requer mesma senha; não testado em cenários concorrentes/reboot |
-| Expiração | Desabilitar e desconectar | Protótipo implementado | Worker periódico; testar NTP e reinicialização |
-| Troca de conta MP | Painel administrativo | Implementado no backend/UI | `/admin`, Basic Auth + CIDR; validar TLS e acesso no E50UG |
-| Estorno/chargeback | Ledger e recálculo | Implementado no protótipo | Reconciliação periódica; homologar chargeback real e estados do MP |
-| Dados | Persistência local | Parcial | JSON durável com fsync/rename; limpeza de dados transitórios; sem banco transacional |
-| CI ARMv5 | Testes e imagem | CI configurado | Artefato temporário, sem publicação de imagem |
-| Produção | Operação segura | Não aprovado | Depende de preflight, homologação e testes físicos |
+| Hospedagem | Tudo no E50UG | Serviço Container ARMv5 preparado | Pacote, NAND e desempenho físico |
+| Armazenamento | NAND interna; USB só backup | Layout e documentação preparados | Espaço real e desgaste |
+| Portal | Português, login e checkout | Portal e JS implementados | HTTPS, arquivos e Hotspot real |
+| Preço | R$ 15,00 | Backend fixa 1500 centavos | Cobrança teste Mercado Pago |
+| Validade | 24 horas corridas | Ledger absoluto de créditos | NTP, reboot e concorrência |
+| Velocidade | Sem limite do projeto | Perfil sem rate-limit | Inspecionar filas e limites globais |
+| Aparelhos | 3 simultâneos | Perfil shared-users=3 | Testar 1/2/3/4 sessões |
+| Trial | 10m, reset 1d | Script de perfil pronto | Preservar login-by e testar MAC |
+| Cadastro | Telefone + senha | Backend/portal implementados | Teste ponta a ponta |
+| Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
+| QR/copia e cola | Exibir cliente | UI implementada | Certificados e browser |
+| Confirmação | Não confiar no browser | Consulta API Mercado Pago | Teste de estados reais |
+| Provisionamento | Após aprovação | REST HTTPS implementado | Conta REST e TLS no E50UG |
+| Renovação | Mesma conta, +24h | Ledger e senha verificada | Concorrência e reboot |
+| Chargeback | Reverter crédito | Ledger e reconciliação periódica | Testar eventos reais; não instantâneo |
+| Painel MP | Trocar token/conta | /admin com Basic Auth + CIDR | IP administrativo e HTTPS |
+| Backup | USB | Script manual e layout definidos | Testar gravação e restauração |
+| Produção | Seguro | Ainda não aprovado | Todos os testes físicos e de aceitação |
 
-## Documentos de preparação
-- `docs/PRE-INSTALL-READINESS.md`: topologia e etapas antes da instalação.
-- `docs/ADMIN-PANEL-PLAN.md`: requisitos de segurança para o painel administrativo.
+## Documentos
 
-## Critérios para liberar produção
-Aprovar todos os testes de `docs/ACCEPTANCE-TESTS.md`, confirmar espaço/armazenamento e segurança no E50UG, validar pagamentos com credenciais de teste e concluir painel/chargeback/backup. Não aceitar pagamentos reais antes disso.
+- docs/PRE-INSTALL-READINESS.md
+- docs/INTERNAL-NAND-DEPLOYMENT.md
+- docs/LOCAL-SERVICE-SECURITY.md
+- docs/ACCEPTANCE-TESTS.md
+- routeros/06-usb-backup-template.rsc
+
+## Critério de liberação
+
+Todos os testes físicos e de aceitação devem passar. A instalação na NAND é uma exceção à recomendação MikroTik e só pode avançar se houver margem de armazenamento suficiente. Não aceitar pagamentos reais antes da homologação.
