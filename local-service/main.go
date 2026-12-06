@@ -345,10 +345,10 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) {
 		token, tokenErr := a.tokenForOrder(o)
 		if tokenErr == nil && o.ProviderID != "" {
-			status, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
+			status, approvedAt, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
 			if statusErr == nil {
 				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
-				_ = a.applyProviderStatus(r.Context(), o, status)
+				_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
 				o, _ = a.store.get(o.PublicID)
 			}
 		}
@@ -360,10 +360,16 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, publicPayment(o))
 }
 
-func (a *app) applyProviderStatus(ctx context.Context, o order, status string) error {
+func (a *app) applyProviderStatus(ctx context.Context, o order, status string, approvedAt time.Time) error {
 	if status == "" { return nil }
 	if status == o.Status {
-		a.markProviderChecked(o.PublicID, time.Now().UTC())
+		now := time.Now().UTC()
+		a.markProviderChecked(o.PublicID, now)
+		if status == "approved" && !approvedAt.IsZero() && !o.ApprovedAt.Equal(approvedAt) {
+			o.ApprovedAt = approvedAt
+			o.LastProviderCheckAt = now
+			return a.store.put(o)
+		}
 		return nil
 	}
 	if o.Status == "refunded" || o.Status == "rejected" || o.Status == "expired" { return nil }
@@ -372,7 +378,9 @@ func (a *app) applyProviderStatus(ctx context.Context, o order, status string) e
 	now := time.Now().UTC()
 	o.LastProviderCheckAt = now
 	a.markProviderChecked(o.PublicID, now)
-	if status == "approved" && o.ApprovedAt.IsZero() { o.ApprovedAt = now }
+	if status == "approved" {
+		if !approvedAt.IsZero() { o.ApprovedAt = approvedAt } else if o.ApprovedAt.IsZero() { o.ApprovedAt = now }
+	}
 	if status == "refunded" && o.ReversedAt.IsZero() { o.ReversedAt = now }
 	if err := a.store.put(o); err != nil { return err }
 	if (status == "refunded" || status == "rejected") && o.Provisioned {
@@ -490,10 +498,10 @@ func (a *app) reconcile(ctx context.Context) {
 		if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, now) && o.ProviderID != "" {
 			token, err := a.tokenForOrder(o)
 			if err == nil {
-				status, err := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
+				status, approvedAt, err := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
 				if err == nil {
 					if status == "pending" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
-					_ = a.applyProviderStatus(ctx, o, status)
+					_ = a.applyProviderStatus(ctx, o, status, approvedAt)
 					o.Status = status
 					o.LastProviderCheckAt = now
 				}
