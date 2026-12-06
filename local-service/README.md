@@ -40,6 +40,7 @@ Use `config.example.env` como referência. Valores reais são configurados local
 
 - `GET /healthz`
 - `POST /api/v1/payments` com email, telefone, CPF e senha.
+- `POST /api/v1/payments/recover` recupera cobrança ativa após refresh usando telefone e senha; aplica rate limit por IP e telefone.
 - `GET /api/v1/payments/{id}`
 
 O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON local. O preço e o estado do pagamento nunca são aceitos do navegador.
