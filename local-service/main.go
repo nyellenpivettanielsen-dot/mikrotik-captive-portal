@@ -372,10 +372,12 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	if o.Status == "creating" && time.Since(o.CreatedAt) > 5*time.Minute {
-		if recovered, recoverErr := a.recoverCreating(ctx, o); recoverErr == nil {
+	if o.Status == "creating" && a.providerCheckDue(o, time.Now().UTC()) {
+		recovered, recoverErr := a.recoverCreating(ctx, o)
+		a.markProviderChecked(o.PublicID, time.Now().UTC())
+		if recoverErr == nil {
 			o = recovered
-			if o.Status == "creating" && o.ProviderID == "" {
+			if o.Status == "creating" && o.ProviderID == "" && time.Since(o.CreatedAt) > 5*time.Minute {
 				o.Status = "creation_failed"
 				_ = a.store.put(o)
 			}
@@ -400,11 +402,6 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, publicPayment(o))
 }
 
-func isPermanentProviderError(err error) bool {
-	if err == nil { return false }
-	message := err.Error()
-	return strings.Contains(message, "HTTP 400") || strings.Contains(message, "HTTP 401") || strings.Contains(message, "HTTP 403")
-}
 
 func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
@@ -421,8 +418,10 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"payment lookup failed"})
 		return
 	}
-	if o.Status == "creating" {
-		if recovered, recoverErr := a.recoverCreating(r.Context(), o); recoverErr == nil {
+	if o.Status == "creating" && a.providerCheckDue(o, time.Now().UTC()) {
+		recovered, recoverErr := a.recoverCreating(r.Context(), o)
+		a.markProviderChecked(o.PublicID, time.Now().UTC())
+		if recoverErr == nil {
 			o = recovered
 			if o.Status == "creating" && o.ProviderID == "" && time.Since(o.CreatedAt) > 5*time.Minute {
 				o.Status = "creation_failed"
@@ -438,6 +437,8 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
 				_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
 				o, _ = a.store.get(o.PublicID)
+			} else {
+				a.markProviderChecked(o.PublicID, time.Now().UTC())
 			}
 		}
 	}
@@ -575,8 +576,9 @@ func (a *app) reconcile(ctx context.Context) {
 	defer a.billingMu.Unlock()
 	now := time.Now().UTC()
 	for _, o := range a.store.listOrders() {
-		if o.Status == "creating" && now.Sub(o.CreatedAt) >= 10*time.Second {
+		if o.Status == "creating" && a.providerCheckDue(o, now) {
 			recovered, err := a.recoverCreating(ctx, o)
+			a.markProviderChecked(o.PublicID, now)
 			if err == nil {
 				o = recovered
 				if o.Status == "creating" && now.Sub(o.CreatedAt) > 5*time.Minute && o.ProviderID == "" {
@@ -594,6 +596,8 @@ func (a *app) reconcile(ctx context.Context) {
 					_ = a.applyProviderStatus(ctx, o, status, approvedAt)
 					o.Status = status
 					o.LastProviderCheckAt = now
+				} else {
+					a.markProviderChecked(o.PublicID, now)
 				}
 			}
 		}
