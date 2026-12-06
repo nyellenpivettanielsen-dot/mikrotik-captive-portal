@@ -373,10 +373,12 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	if o.Status == "creating" && time.Since(o.CreatedAt) > 5*time.Minute {
-		if err := a.recoverCreating(ctx, o); err != nil && isPermanentProviderError(err) {
-			o.Status = "creation_failed"
-			o.ProvisioningError = "Mercado Pago recusou a credencial; revise a configuração administrativa."
-			_ = a.store.put(o)
+		if recovered, recoverErr := a.recoverCreating(ctx, o); recoverErr == nil {
+			o = recovered
+			if o.Status == "creating" && o.ProviderID == "" {
+				o.Status = "creation_failed"
+				_ = a.store.put(o)
+			}
 		}
 		o, _ = a.store.get(o.PublicID)
 	}
@@ -420,10 +422,12 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if o.Status == "creating" {
-		if recovered, recoverErr := a.recoverCreating(r.Context(), o); recoverErr == nil { o = recovered }
-		if o.Status == "creating" && time.Since(o.CreatedAt) > 5*time.Minute {
-			o.Status = "creation_failed"
-			_ = a.store.put(o)
+		if recovered, recoverErr := a.recoverCreating(r.Context(), o); recoverErr == nil {
+			o = recovered
+			if o.Status == "creating" && o.ProviderID == "" && time.Since(o.CreatedAt) > 5*time.Minute {
+				o.Status = "creation_failed"
+				_ = a.store.put(o)
+			}
 		}
 	}
 	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) {
@@ -573,10 +577,12 @@ func (a *app) reconcile(ctx context.Context) {
 	for _, o := range a.store.listOrders() {
 		if o.Status == "creating" && now.Sub(o.CreatedAt) >= 10*time.Second {
 			recovered, err := a.recoverCreating(ctx, o)
-			if err == nil && recovered.ProviderID != "" { o = recovered }
-			if o.Status == "creating" && now.Sub(o.CreatedAt) > 5*time.Minute && o.ProviderID == "" {
-				o.Status = "creation_failed"
-				_ = a.store.put(o)
+			if err == nil {
+				o = recovered
+				if o.Status == "creating" && now.Sub(o.CreatedAt) > 5*time.Minute && o.ProviderID == "" {
+					o.Status = "creation_failed"
+					_ = a.store.put(o)
+				}
 			}
 		}
 		if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, now) && o.ProviderID != "" {
