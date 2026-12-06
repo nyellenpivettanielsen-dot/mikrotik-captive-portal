@@ -58,7 +58,7 @@
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
         if (payment.status === "approved" && payment.provisioned) {
-          document.getElementById("username").value = document.getElementById("pix-phone").value;
+          document.getElementById("username").value = document.getElementById("pix-phone").value.replace(/[^0-9]/g, "");
           document.getElementById("password").value = document.getElementById("pix-password").value;
           message("Pagamento confirmado e acesso liberado. Entre com seu telefone e senha.");
           polling = false;
