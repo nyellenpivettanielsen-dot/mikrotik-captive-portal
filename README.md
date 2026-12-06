@@ -39,7 +39,7 @@ O E50UG usa CPU EN7562CT, 512 MB RAM e 128 MB NAND. A documentação MikroTik re
 - `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST e rede.
 - `docs/ACCEPTANCE-TESTS.md`: plano de homologação.
 - `docs/REQUIREMENTS-MATRIX.md`: requisitos e estado real.
-- `docs/PRE-INSTALL-READINESS.md`: topologia, bloqueios e preparação antes da instalação.
+- `docs/PRE-INSTALL-READINESS.md`: topologia e bloqueios pré-instalação.\n- `docs/INTERNAL-NAND-DEPLOYMENT.md`: desenho exigido com serviço e dados na NAND e USB somente para backup.\n- `docs/ADMIN-PANEL-PLAN.md`: segurança do painel administrativo.\n- `routeros/06-usb-backup-template.rsc`: backup manual criptografado para USB.
 - `docs/ADMIN-PANEL-PLAN.md`: requisitos para o futuro painel administrativo Mercado Pago.
 
 ## Antes de executar
