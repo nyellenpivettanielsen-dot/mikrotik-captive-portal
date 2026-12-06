@@ -65,7 +65,7 @@ O certificado público exportado inclui chave privada sem senha para que o Go co
 
 O template 08 prepara VETH 172.31.255.2/29 e bridge privada 172.31.255.1/29, NAT de saída e redirecionamento da API local. O template usa a LAN 192.168.88.1/24 vista no preflight anterior e exige WAN na interface list WAN. Conferir tudo antes; se a topologia atual divergir, ajustar o template.
 
-O Container precisa:
+No RouterOS 7.20.8, o template 18 usa /container/mounts add name=... e a propriedade mounts= (não mountlists=, introduzida depois). O estado e certificados são bind mounts na NAND; o TAR fica em root-dir. O template 19 inicia o Container após status=stopped.\n\nO Container precisa:
 - alcançar RouterOS REST por HTTPS na VETH;
 - alcançar DNS e HTTPS de saída para api.mercadopago.com;
 - receber clientes apenas na porta 8443 encaminhada do Hotspot;
