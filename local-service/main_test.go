@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"encoding/base64"
+	"strings"
 	"context"
 	"time"
 	"encoding/pem"
@@ -427,4 +429,39 @@ func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized { t.Fatalf("wrong password status=%d", rec.Code) }
+}
+
+
+func TestRecoverPaymentRequiresPasswordAndReturnsOnlyPublicFields(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
+	vault, err := newPasswordVault(key)
+	if err != nil { t.Fatal(err) }
+	cipher, err := vault.seal("correct-horse-123")
+	if err != nil { t.Fatal(err) }
+	store, err := newFileStore(filepath.Join(t.TempDir(), "db", "state.json"))
+	if err != nil { t.Fatal(err) }
+	order := order{
+		PublicID:"recover-order-1", Phone:"51999998888", PasswordCipher:cipher,
+		Status:"pending", AmountCents:1500, QRCode:"pix-copy-value",
+		QRCodeBase64:"cXJjb2Rl", CreatedAt:time.Now().UTC(),
+	}
+	if err := store.put(order); err != nil { t.Fatal(err) }
+	a := &app{vault:vault, store:store, recoverLimiter:newRateLimiter(5,time.Minute), providerChecks:make(map[string]time.Time)}
+	body, _ := json.Marshal(recoverPaymentRequest{Phone:"51999998888",Password:"wrong-password"})
+	req := httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/payments/recover",bytes.NewReader(body))
+	req.RemoteAddr = "192.0.2.10:12345"
+	rec := httptest.NewRecorder()
+	a.recoverPayment(rec,req)
+	if rec.Code != http.StatusUnauthorized { t.Fatalf("wrong password status=%d",rec.Code) }
+
+	body, _ = json.Marshal(recoverPaymentRequest{Phone:"51999998888",Password:"correct-horse-123"})
+	req = httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/payments/recover",bytes.NewReader(body))
+	req.RemoteAddr = "192.0.2.10:12345"
+	rec = httptest.NewRecorder()
+	a.recoverPayment(rec,req)
+	if rec.Code != http.StatusOK { t.Fatalf("valid recovery status=%d body=%s",rec.Code,rec.Body.String()) }
+	var got publicPaymentResponse
+	if err := json.Unmarshal(rec.Body.Bytes(),&got); err != nil { t.Fatal(err) }
+	if got.ID != order.PublicID || got.QRCode != order.QRCode || got.Status != "pending" { t.Fatalf("unexpected recovery response: %+v",got) }
+	if strings.Contains(rec.Body.String(),"51999998888") || strings.Contains(rec.Body.String(),"correct-horse-123") { t.Fatal("recovery response leaked account credentials") }
 }
