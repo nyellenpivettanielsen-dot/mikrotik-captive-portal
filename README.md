@@ -38,7 +38,7 @@ O E50UG usa CPU EN7562CT, 512 MB RAM e 128 MB NAND. A documentação MikroTik re
 - `docs/LOCAL-CONTAINER-FEASIBILITY.md`: compatibilidade ARMv5/NAND.
 - `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST e rede.
 - `docs/ACCEPTANCE-TESTS.md`: plano de homologação.
-- `docs/REQUIREMENTS-MATRIX.md`: requisitos e estado real.
+- `docs/REQUIREMENTS-MATRIX.md`: requisitos e estado real.\n- `docs/PRE-INSTALL-READINESS.md`: topologia, bloqueios e preparação antes da instalação.
 
 ## Antes de executar
 
