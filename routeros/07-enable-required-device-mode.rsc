@@ -1,5 +1,5 @@
 # ATIVACAO CONTROLADA — NAO EXECUTAR ANTES DE BACKUP E REVISAO.
-# O preflight anterior mostrou device-mode=home, que desabilita Hotspot e Container.
+# O preflight anterior mostrou device-mode=home, que desabilita Hotspot, Container e Scheduler.
 # Esta alteração requer confirmação física em até 5 minutos:
 # pressionar RESET/MODE conforme o RouterOS solicitar OU desligar/ligar a energia.
 # Reboot normal não confirma e cancela a alteração.
