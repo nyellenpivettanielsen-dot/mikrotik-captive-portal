@@ -116,7 +116,7 @@ func (s *fileStore) hasPendingPhone(phone string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, o := range s.data.Orders {
-		if o.Phone == phone && (o.Status == "creating" || o.Status == "pending" || (o.Status == "approved" && !o.Provisioned)) {
+		if o.Phone == phone && ((o.Status == "creating" && time.Since(o.CreatedAt) < time.Hour) || (o.Status == "pending" && time.Since(o.CreatedAt) < time.Hour) || (o.Status == "approved" && !o.Provisioned)) {
 			return true
 		}
 	}
@@ -175,6 +175,11 @@ func (s *fileStore) pruneSensitive(now time.Time) error {
 			changed = true
 		}
 		if (o.Status == "rejected" || o.Status == "expired" || o.Status == "refunded") && now.Sub(o.UpdatedAt) > 30*24*time.Hour && o.MPTokenCipher != "" {
+			o.MPTokenCipher = ""
+			s.data.Orders[id] = o
+			changed = true
+		}
+		if o.Status == "approved" && !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt.Add(180*24*time.Hour)) && o.MPTokenCipher != "" {
 			o.MPTokenCipher = ""
 			s.data.Orders[id] = o
 			changed = true
