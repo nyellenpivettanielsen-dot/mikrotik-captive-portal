@@ -28,7 +28,7 @@
 - Recuperação de pagamento protegida por senha, rate limit por IP e telefone.
 - JSON atômico com fsync, rename e rollback em memória quando a persistência falha.
 - Preflight somente leitura ampliado para interfaces, bridge, DHCP, rotas, DNS, firewall, serviços e Hotspot.
-- Templates RouterOS 00–19 para diagnóstico, Hotspot, segurança, backup USB, device-mode, VETH/NAT, REST TLS, NTP, IP Cloud ACME, HTTPS, diretórios, Container e start.
+- Templates RouterOS 00–20 para diagnóstico, Hotspot, segurança, backup USB, device-mode, VETH/NAT, REST TLS, NTP, IP Cloud ACME, HTTPS, diretórios, Container e start.
 - Backup binário criptografado + cópia de rootfs/data/certs/portal para USB; procedimento de restauração documentado.
 - CI valida sintaxe JS (incluindo painel embutido), gofmt, testes Go com race detector, go vet, cross-build ARMv5 e TAR Docker.
 
