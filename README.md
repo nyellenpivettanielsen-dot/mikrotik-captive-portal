@@ -5,7 +5,7 @@ Projeto baseado no template visual Uvatis, adaptado como plano de desenvolviment
 ## Requisitos definidos
 
 - Equipamento: MikroTik E50UG, RouterOS v7.
-- Hospedagem do portal: NAND interna (128 MB), sem USB, VPS, PHP ou banco externo.
+- Hospedagem do portal: NAND interna (128 MB), sem VPS ou banco externo; serviço local experimental em Container ARMv5, sem assumir uso de USB.
 - Velocidade: sem limite configurado pelo projeto.
 - Plano: R$ 15,00 por 24 horas corridas, sujeito à implementação do mecanismo de expiração.
 - Até 3 dispositivos simultâneos por usuário.
@@ -25,7 +25,7 @@ Foi escolhida a tentativa de um serviço local dentro do E50UG, sem VPS. O repos
 
 ## Estrutura
 
-- `docs/FEASIBILITY.md`: limites, decisões e arquitetura.
+- `docs/FEASIBILITY.md`: limites, decisões e arquitetura.\n- `docs/LOCAL-CONTAINER-FEASIBILITY.md`: compatibilidade ARMv5 e NAND.\n- `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST e rede.\n- `local-service/README.md`: serviço Pix local e build.
 - `routeros/00-preflight.rsc`: diagnóstico somente leitura.
 - `routeros/01-hotspot-profile.rsc`: criação idempotente do perfil de 3 sessões, sem limite de banda.
 - `config/config.example.rsc`: exemplo sem credenciais reais.
