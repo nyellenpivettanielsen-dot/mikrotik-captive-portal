@@ -14,7 +14,7 @@
 | Cadastro | Telefone + senha | Portal/backend | Teste ponta a ponta |
 | Renovação | Mesma conta, +24h | Senha verificada e ledger | Teste antecipado/expirado |
 | Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
-| QR/copia e cola | Exibir ao cliente | Implementado | Certificado e browser real |
+| QR/copia e cola | Exibir ao cliente | Implementado | Certificado e browser real; checkout desabilitado até token válido |
 | Recuperar Pix | Após refresh/fechar página | Endpoint telefone/senha + rate limit | Teste no celular |
 | Confirmação | Não confiar no browser | Consulta API com referência/valor/moeda | Estados reais Mercado Pago |
 | Provisionamento | Só após aprovação | RouterOS REST HTTPS | Certificado e usuário REST |
