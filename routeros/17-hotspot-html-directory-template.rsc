@@ -2,7 +2,7 @@
 # Execute depois de routeros/16-create-local-directories-template.rsc e upload dos arquivos.
 # Confirme o perfil Hotspot atual antes de executar.
 
-:local hsProfile "hsprof1"
+:local hsProfile "default"
 :local appRoot "hotspot-pix"
 :if ([:len [/file find where name="flash"]] > 0) do={ :set appRoot "flash/hotspot-pix" }
 :local portalDir ($appRoot . "/portal")
