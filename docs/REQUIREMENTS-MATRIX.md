@@ -19,6 +19,7 @@
 | Chargeback | Reverter crédito | Ledger e reconciliação periódica | Testar eventos reais; não instantâneo |
 | Painel MP | Trocar token/conta | /admin com Basic Auth + CIDR | IP administrativo e HTTPS |
 | Backup | USB | Script manual e layout definidos | Testar gravação e restauração |
+| HTTPS | Portal e API confiáveis | IP Cloud + ACME DNS-01 preparados | Emitir, exportar e testar no E50UG |
 | Produção | Seguro | Ainda não aprovado | Todos os testes físicos e de aceitação |
 
 ## Templates RouterOS
