@@ -16,11 +16,11 @@
 | Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS com usuário dedicado; não testado no hardware |
 | Renovação | Somar 24h ao vencimento | Protótipo implementado | Requer mesma senha; não testado em cenários concorrentes/reboot |
 | Expiração | Desabilitar e desconectar | Protótipo implementado | Worker periódico; testar NTP e reinicialização |
-| Troca de conta MP | Painel administrativo | Pendente | Não expor Access Token no portal |
+| Troca de conta MP | Painel administrativo | Pendente | Especificação em ADMIN-PANEL-PLAN.md; não expor Access Token no portal |
 | Estorno/chargeback | Revogar acesso | Pendente | Ainda não sincroniza reversões após aprovação |
-| Dados | Persistência local | Parcial | JSON atômico; sem banco transacional/retention |
+| Dados | Persistência local | Parcial | JSON com gravação temporária e rollback em memória após falha; ainda sem banco transacional/retention |
 | CI ARMv5 | Testes e imagem | CI configurado | Artefato temporário, sem publicação de imagem |
 | Produção | Operação segura | Não aprovado | Depende de preflight, homologação e testes físicos |
 
-## Critérios para liberar produção
+## Documentos de preparação\n- `docs/PRE-INSTALL-READINESS.md`: topologia e etapas antes da instalação.\n- `docs/ADMIN-PANEL-PLAN.md`: requisitos de segurança para o painel administrativo.\n\n## Critérios para liberar produção
 Aprovar todos os testes de `docs/ACCEPTANCE-TESTS.md`, confirmar espaço/armazenamento e segurança no E50UG, validar pagamentos com credenciais de teste e concluir painel/chargeback/backup. Não aceitar pagamentos reais antes disso.
