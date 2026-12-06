@@ -61,4 +61,4 @@ A opção sem backend externo pode manter o roteador como único host, mas exige
 
 ## Status
 
-Fundação de documentação e configuração inicial. Não instalar como solução de cobrança em produção.
+Fundação de documentação, portal de login, scripts básicos e plano de testes. **Não instalar como solução de cobrança em produção.** A especificação completa das funcionalidades pendentes e os critérios de aceitação estão em docs/REQUIREMENTS-MATRIX.md, docs/ACCEPTANCE-TESTS.md e docs/ARCHITECTURE-DECISION.md. O pagamento automático e a troca de conta pelo painel não são implementáveis com segurança apenas com HTML estático + RouterOS nativo, sem um endpoint de aplicação autenticado.
