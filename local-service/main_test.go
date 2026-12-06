@@ -46,6 +46,7 @@ func TestNormalizeStatus(t *testing.T) {
 		"rejected":"rejected",
 		"refunded":"refunded",
 		"charged_back":"refunded",
+		"partially_refunded":"refunded",
 		"expired":"expired",
 		"in_process":"pending",
 		"unknown":"pending",
