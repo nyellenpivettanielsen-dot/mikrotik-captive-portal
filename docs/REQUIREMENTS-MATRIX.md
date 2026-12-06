@@ -16,9 +16,9 @@
 | Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS com usuário dedicado; não testado no hardware |
 | Renovação | Somar 24h ao vencimento | Protótipo implementado | Requer mesma senha; não testado em cenários concorrentes/reboot |
 | Expiração | Desabilitar e desconectar | Protótipo implementado | Worker periódico; testar NTP e reinicialização |
-| Troca de conta MP | Painel administrativo | Pendente | Especificação em ADMIN-PANEL-PLAN.md; não expor Access Token no portal |
-| Estorno/chargeback | Revogar acesso | Pendente | Ainda não sincroniza reversões após aprovação |
-| Dados | Persistência local | Parcial | JSON com gravação temporária e rollback em memória após falha; ainda sem banco transacional/retention |
+| Troca de conta MP | Painel administrativo | Implementado no backend/UI | `/admin`, Basic Auth + CIDR; validar TLS e acesso no E50UG |
+| Estorno/chargeback | Ledger e recálculo | Implementado no protótipo | Reconciliação periódica; homologar chargeback real e estados do MP |
+| Dados | Persistência local | Parcial | JSON durável com fsync/rename; limpeza de dados transitórios; sem banco transacional |
 | CI ARMv5 | Testes e imagem | CI configurado | Artefato temporário, sem publicação de imagem |
 | Produção | Operação segura | Não aprovado | Depende de preflight, homologação e testes físicos |
 
