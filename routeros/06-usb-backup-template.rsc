@@ -30,6 +30,10 @@
 # A pasta certs contém a chave privada TLS: proteja fisicamente o USB.
 /file copy ($appRoot . "/data") name=($backupDir . "/data")
 /file copy ($appRoot . "/certs") name=($backupDir . "/certs")
+/file copy "hotspot" name=($backupDir . "/hotspot")
+:if ([:len [/file find where name=($appRoot . "/payment-service-armv5.tar")]] > 0) do={
+    /file copy ($appRoot . "/payment-service-armv5.tar") name=($backupDir . "/payment-service-armv5.tar")
+}
 
 :put ("Backup criado em " . $backupDir)
 :put "Confirme os arquivos no WinBox > Files e teste a restauração em procedimento controlado."
