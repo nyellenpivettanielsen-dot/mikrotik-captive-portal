@@ -23,5 +23,8 @@ func (l *rateLimiter) allow(key string) bool {
 	if now.After(e.reset) { e=rateEntry{reset:now.Add(l.window)} }
 	e.count++
 	l.entries[key]=e
+	if len(l.entries) > 2048 {
+		for k, v := range l.entries { if now.After(v.reset) { delete(l.entries,k) } }
+	}
 	return e.count<=l.limit
 }
