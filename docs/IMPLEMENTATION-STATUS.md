@@ -32,9 +32,9 @@
 - Testes físicos no E50UG: pacote container, espaço NAND, RAM, imagem arm32v5 e desempenho.
 - Rede VETH, firewall, NAT e certificado TLS do RouterOS.
 - Credenciais de teste Mercado Pago e homologação ponta a ponta.
-- Painel administrativo seguro para trocar Access Token/conta MP (especificação em `docs/ADMIN-PANEL-PLAN.md`; implementação pendente).
-- Tratamento de estorno, chargeback, pagamentos duplicados e suporte operacional.
-- Retenção/limpeza de dados, backup e restauração transacional.
+- Painel `/admin` com Basic Auth, allowlist CIDR, validação Mercado Pago e token cifrado persistido. Homologação física ainda pendente.
+- Ledger de créditos 24h, reversão de crédito por reembolso/chargeback e reconciliação periódica implementados; homologação com estados reais do Mercado Pago ainda pendente.
+- Limpeza de QR/e-mail/senha temporária após provisionamento e expurgo de credenciais antigas implementados; backup USB e restauração ainda precisam de teste físico.
 - Teste de reboot, NTP, perda de energia e recuperação de pedidos.
 - Integração definitiva da URL da API no portal (continua vazia por segurança).
 
