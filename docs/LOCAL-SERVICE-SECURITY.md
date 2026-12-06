@@ -5,7 +5,7 @@ Este serviço roda no próprio E50UG. Não há backend externo. O state.json, ro
 ## Segredos
 
 - Access Token Mercado Pago somente no backend. Na primeira inicialização é fornecido por variável; depois é cifrado e persistido no state.json.
-- Cada cobrança guarda uma cópia cifrada do token que a criou, para que a troca da conta não interrompa reconciliação de pedidos antigos.
+- Cada cobrança guarda cópia cifrada do token e ID da conta que a criou. Se o token novo for da mesma conta, pedidos em reconciliação recebem a nova credencial atomicamente; se for outra conta, os pedidos antigos continuam com o token anterior. Não revogar o token antigo enquanto houver cobranças ou reconciliação pendente.
 - Senhas Hotspot são cifradas com AES-256-GCM.
 - `DATA_ENCRYPTION_KEY` deve ser 32 bytes aleatórios em Base64. Faça cópia segura junto do backup; sem ela não é possível abrir os dados cifrados.
 - Não inserir token, senha, CPF ou dados de clientes no GitHub, HTML, JavaScript, URL ou logs.
