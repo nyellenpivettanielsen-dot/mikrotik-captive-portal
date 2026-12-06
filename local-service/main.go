@@ -92,6 +92,7 @@ func (a *app) health(w http.ResponseWriter,r *http.Request) {
 type createPaymentRequest struct {
 	Email string `json:"email"`
 	Phone string `json:"phone"`
+	CPF string `json:"cpf"`
 	Password string `json:"password"`
 }
 
@@ -106,8 +107,9 @@ func (a *app) createPayment(w http.ResponseWriter,r *http.Request) {
 	if err:=dec.Decode(&req); err!=nil { writeJSON(w,http.StatusBadRequest,map[string]string{"error":"invalid request"}); return }
 	req.Email=strings.TrimSpace(req.Email)
 	req.Phone=normalizePhone(req.Phone)
-	if !validEmail(req.Email) || !validPhone(req.Phone) || len(req.Password)<8 || len(req.Password)>72 {
-		writeJSON(w,http.StatusBadRequest,map[string]string{"error":"valid email, Brazilian phone and password (8–72 characters) are required"}); return
+	req.CPF=normalizePhone(req.CPF)
+	if !validEmail(req.Email) || !validPhone(req.Phone) || !validCPF(req.CPF) || len(req.Password)<8 || len(req.Password)>72 {
+		writeJSON(w,http.StatusBadRequest,map[string]string{"error":"valid email, CPF, Brazilian phone and password (8–72 characters) are required"}); return
 	}
 	a.createMu.Lock()
 	defer a.createMu.Unlock()
@@ -243,6 +245,25 @@ func normalizePhone(s string) string {
 }
 
 func validPhone(s string) bool { return len(s)>=10 && len(s)<=13 }
+
+func validCPF(s string) bool {
+	if len(s)!=11 { return false }
+	allSame:=true
+	for i:=1;i<len(s);i++ { if s[i]!=s[0] { allSame=false; break } }
+	if allSame { return false }
+	sum:=0
+	for i:=0;i<9;i++ { sum+=int(s[i]-'0')*(10-i) }
+	rem:=sum%11
+	d1:=0
+	if rem>=2 { d1=11-rem }
+	if int(s[9]-'0')!=d1 { return false }
+	sum=0
+	for i:=0;i<10;i++ { sum+=int(s[i]-'0')*(11-i) }
+	rem=sum%11
+	d2:=0
+	if rem>=2 { d2=11-rem }
+	return int(s[10]-'0')==d2
+}
 
 func validEmail(s string) bool {
 	if len(s)<5 || len(s)>254 { return false }
