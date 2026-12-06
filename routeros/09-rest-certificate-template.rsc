@@ -6,6 +6,8 @@
 :local restIP "172.31.255.1"
 :local caName "hotspot-pix-rest-ca"
 :local serverName "hotspot-pix-rest-tls"
+:local appRoot "hotspot-pix"
+:if ([:len [/file find where name="flash"]] > 0) do={ :set appRoot "flash/hotspot-pix" }
 
 :if ([:len [/certificate find where name=$caName]] > 0) do={ :error "A CA ja existe; revise antes de executar novamente." }
 :if ([:len [/certificate find where name=$serverName]] > 0) do={ :error "O certificado REST ja existe; revise antes de executar novamente." }
@@ -16,7 +18,6 @@
 /certificate add name=$serverName common-name=$restIP subject-alt-name=("IP:" . $restIP) key-usage=digital-signature,key-encipherment,tls-server days-valid=365
 /certificate sign $serverName ca=$caName
 :delay 3s
-/certificate export-certificate $caName file-name=hotspot-pix-router-ca
+/certificate export-certificate $caName file-name=($appRoot . "/certs/router-ca")
 
-:put "CA exportada. Baixe hotspot-pix-router-ca.crt pelo WinBox."
-:put "Copie o certificado para hotspot-pix/certs/router-ca.crt na NAND persistente."
+:put ("CA exportada diretamente para " . $appRoot . "/certs/router-ca.crt.")
