@@ -54,7 +54,7 @@ Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI be
 - routeros/07-enable-required-device-mode.rsc: ativa Hotspot e Container com confirmação física.
 - routeros/08-container-network-template.rsc: VETH isolada, NAT e encaminhamento da API local.
 - routeros/09-rest-certificate-template.rsc: CA interna para REST RouterOS.
-- routeros/10-rest-user-template.rsc: usuário REST dedicado, HTTPS-only e serviços legados desligados.
+- routeros/10-rest-user-template.rsc: usuário REST dedicado, HTTPS-only e serviços legados desligados.\n- routeros/11-time-sync-template.rsc: NTP e fuso de São Paulo.
 
 ## Links
 
