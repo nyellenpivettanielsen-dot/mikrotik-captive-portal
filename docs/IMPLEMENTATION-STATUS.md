@@ -23,7 +23,10 @@
 - Provisionamento após aprovação, renovação de 24h, vencimento absoluto e desconexão/desativação.
 - Bloqueio de cadastro de telefone já existente no RouterOS sem registro local.
 - CI: sintaxe JS, testes Go, vet, cross-build ARMv5 e construção OCI sem publicação.
-- Documentação de segurança, viabilidade NAND, critérios de aceitação e preparação pré-instalação.\n- Preflight somente leitura ampliado para portas, bridge ports, interface lists, DHCP client, rotas e DNS.\n- Polling do checkout limitado para não ficar consultando indefinidamente.\n- Store: rollback em memória quando uma gravação JSON falha.
+- Documentação de segurança, viabilidade NAND, critérios de aceitação e preparação pré-instalação.
+- Preflight somente leitura ampliado para portas, bridge ports, interface lists, DHCP client, rotas e DNS.
+- Polling do checkout limitado para não ficar consultando indefinidamente.
+- Store: rollback em memória quando uma gravação JSON falha.
 
 ## Pendente / não validado
 - Testes físicos no E50UG: pacote container, espaço NAND, RAM, imagem arm32v5 e desempenho.
