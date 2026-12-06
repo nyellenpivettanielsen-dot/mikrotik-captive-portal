@@ -15,4 +15,4 @@
 
 :put "ATENCAO: session-timeout=0s nao aplica limite por sessao, nao e validade absoluta desde o pagamento."
 :put "NAO use session-timeout ou limit-uptime como substituto do vencimento absoluto mantido pelo servico."
-:put "Perfil pronto. Ainda nao existe fluxo Pix de producao nem provisionamento automatico."
+:put "Perfil pronto. O provisionamento Pix do projeto ainda depende da instalacao e homologacao do servico local."
