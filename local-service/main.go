@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"log"
@@ -30,7 +31,10 @@ func main() {
 	token:=strings.TrimSpace(os.Getenv("MP_ACCESS_TOKEN"))
 	if token=="" { log.Fatal("MP_ACCESS_TOKEN is required") }
 	portalOrigin:=strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_ORIGIN")),"/")
-	if portalOrigin=="" { log.Fatal("PORTAL_ORIGIN must be set to the exact captive portal origin") }
+	if !strings.HasPrefix(portalOrigin,"https://") { log.Fatal("PORTAL_ORIGIN must use HTTPS with a trusted certificate") }
+	certFile:=strings.TrimSpace(os.Getenv("TLS_CERT_FILE"))
+	keyFile:=strings.TrimSpace(os.Getenv("TLS_KEY_FILE"))
+	if certFile=="" || keyFile=="" { log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE are required; plaintext checkout is disabled") }
 	vault,err:=newPasswordVault(strings.TrimSpace(os.Getenv("DATA_ENCRYPTION_KEY")))
 	if err!=nil { log.Fatal(err) }
 	router,err:=newRouterOSClient(
@@ -55,11 +59,12 @@ func main() {
 	mux.HandleFunc("GET /healthz",a.health)
 	mux.HandleFunc("POST /api/v1/payments",a.createPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}",a.getPayment)
-	server:=&http.Server{Addr:envOr("LISTEN_ADDR",":8080"),Handler:a.cors(mux),
+	server:=&http.Server{Addr:envOr("LISTEN_ADDR",":8443"),Handler:a.cors(mux),
 		ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,
-		WriteTimeout:15*time.Second,IdleTimeout:60*time.Second}
-	log.Printf("local payment API listening")
-	log.Fatal(server.ListenAndServe())
+		WriteTimeout:15*time.Second,IdleTimeout:60*time.Second,
+		TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12}}
+	log.Printf("local payment API listening with HTTPS")
+	log.Fatal(server.ListenAndServeTLS(certFile,keyFile))
 }
 
 func envOr(key,fallback string) string {
