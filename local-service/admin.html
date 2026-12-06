@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administração — Hotspot Pix</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f6f8;color:#17202a}
+*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:620px;margin:36px auto;background:#fff;border:1px solid #dfe5eb;border-radius:14px;padding:26px;box-shadow:0 8px 28px #17202a12}
+h1{font-size:23px;margin:0 0 8px}p{line-height:1.5;color:#52606d}.status{padding:12px;border-radius:8px;background:#f1f5f9;margin:18px 0;white-space:pre-wrap}
+label{display:block;font-weight:600;margin:18px 0 7px}input{width:100%;padding:13px;border:1px solid #cbd5df;border-radius:8px;font:inherit}
+button{margin-top:14px;padding:12px 18px;border:0;border-radius:8px;background:#155eef;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+small{display:block;margin-top:16px;color:#667085;line-height:1.5}.error{color:#b42318}.ok{color:#067647}
+</style>
+</head>
+<body><main class="wrap">
+<h1>Administração do Hotspot Pix</h1>
+<p>Área restrita. A credencial é validada diretamente no Mercado Pago e armazenada cifrada no MikroTik. O token nunca é exibido novamente.</p>
+<div id="status" class="status">Verificando conta Mercado Pago…</div>
+<form id="token-form">
+<label for="token">Novo Access Token</label>
+<input id="token" name="token" type="password" autocomplete="new-password" minlength="20" maxlength="500" required placeholder="Cole o Access Token privado">
+<button id="save" type="submit">Validar e salvar conta</button>
+</form>
+<small>Use credenciais de teste durante a homologação. Não compartilhe o token. O acesso a esta página também depende da lista de IPs administrativos configurada no serviço.</small>
+</main>
+<script>
+(function(){
+"use strict";
+var status=document.getElementById("status"),form=document.getElementById("token-form"),token=document.getElementById("token"),save=document.getElementById("save");
+function show(text,kind){status.textContent=text;status.className="status "+(kind||"");}
+function request(url,options){return fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{})).then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok)throw new Error(data.error||"Falha na operação");return data;});});}
+request("/admin/api/status").then(function(data){show("Conta conectada e credencial válida.\nID da conta: "+data.account_id+"\nApelido: "+(data.nickname||"não informado")+"\nPreço: R$ "+(data.price_cents/100).toFixed(2).replace(".",",")+" / 24 horas","ok");}).catch(function(e){show(e.message,"error");});
+form.addEventListener("submit",function(e){e.preventDefault();save.disabled=true;show("Validando a credencial no Mercado Pago…");request("/admin/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:token.value})}).then(function(data){token.value="";show("Credencial validada e salva.\nID da conta: "+data.account_id+"\nApelido: "+(data.nickname||"não informado"),"ok");}).catch(function(err){show(err.message,"error");}).finally(function(){save.disabled=false;});});
+}());
+</script></body></html>
