@@ -10,8 +10,8 @@
 | Até 3 aparelhos | 3 sessões simultâneas | Parcial | shared-users=3 limita sessões simultâneas do mesmo usuário, não garante vínculo permanente por MAC |
 | Trial | 10 minutos, reset 1 dia | Script criado | Trial padrão é iniciado pelo link de Trial, não pelo clique de solicitar Pix |
 | Novo cadastro | Telefone + senha | Pendente | Requer canal seguro de criação e validação |
-| Pix QR Code | Gerar cobrança Mercado Pago | Protótipo local | API Go cria cobrança e devolve QR; ainda sem homologação no E50UG |
-| Pix copia e cola | Exibir payload | Protótipo local | API retorna copia e cola; integração com portal ainda pendente |
+| Pix QR Code | Gerar cobrança Mercado Pago | Protótipo local | API Go cria cobrança e devolve QR; painel visual adicionado, mas desativado até configurar endpoint e homologar |
+| Pix copia e cola | Exibir payload | Protótipo local | Painel visual prevê copia e cola; endpoint ainda não configurado |
 | Confirmação | Polling/status approved | Protótipo local | Serviço consulta API MP; ainda não aciona liberação de acesso |
 | Provisionamento | Criar usuário após aprovação | Pendente | Exige execução confiável e idempotente |
 | Renovação | Somar 24h ao vencimento atual | Pendente | Exige persistência transacional e timestamp absoluto |
