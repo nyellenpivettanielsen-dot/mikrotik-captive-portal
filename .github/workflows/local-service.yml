@@ -43,7 +43,7 @@ jobs:
           file dist/payment-service
           du -h dist/payment-service
       - uses: docker/setup-buildx-action@v3
-      - name: Build ARMv5 OCI image (no push)
+      - name: Build ARMv5 Docker archive (no push)
         run: |
           docker buildx build --platform linux/arm/v5 --output type=docker,dest=dist/hotspot-pix-armv5.tar .
           du -h dist/hotspot-pix-armv5.tar
