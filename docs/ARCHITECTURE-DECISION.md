@@ -31,8 +31,15 @@ Chamar a REST API do RouterOS diretamente do JavaScript não resolve: exigiria c
 - Um pequeno backend HTTPS gerencia Mercado Pago e fala com o MikroTik por canal autenticado e restrito.
 - É a solução mais convencional e robusta, mas viola a preferência “tudo dentro do MikroTik”.
 
-## Decisão atual
-A preferência registrada é Opção 1: RouterOS-only estrito. Portanto, não será publicado um falso fluxo automático de Pix. O código atual implementa a fundação de Hotspot e deixa explicitamente bloqueados os módulos que não podem ser feitos de forma segura nesse modelo.
+## Decisão atual — opção A em validação
+O proprietário escolheu tentar um serviço local dentro do E50UG, sem VPS. Foi adicionado um protótipo Go para ARMv5 que cria cobranças Pix e consulta o status no Mercado Pago. Isso ainda não é um sistema de produção: não provisiona usuários Hotspot, não controla validade de 24h e não oferece painel de troca de conta.
 
-## Próxima decisão necessária
-Para entregar Pix automático de ponta a ponta, o proprietário deve escolher Opção 2 (serviço local, após prova de compatibilidade) ou Opção 3 (backend externo). Se mantiver Opção 1, o pagamento terá de ser manual e não haverá painel web de troca de Access Token.
+O E50UG usa CPU EN7562CT e suporta apenas imagens arm32v5 no subsistema Container. A MikroTik recomenda armazenamento externo e desaconselha volumes de container na NAND interna. Como o requisito atual não prevê USB, a primeira barreira é confirmar espaço NAND livre, pacote container disponível e tamanho final da imagem. Não ativar containers antes dessa verificação.
+
+## Próximos passos
+1. Executar preflight somente leitura e verificar espaço real.
+2. Compilar imagem arm32v5 fora do roteador e medir o tamanho.
+3. Homologar a criação/consulta Pix com credenciais de teste.
+4. Implementar canal restrito do serviço ao RouterOS e provisionamento idempotente.
+5. Implementar vencimento absoluto, renovação e painel administrativo com troca de token.
+6. Se o espaço NAND for insuficiente ou a operação exigir desgaste/risco inaceitável, interromper a opção A sem alterar o roteador.
