@@ -9,6 +9,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar que o portal abre sem depender do GitHub.
 - [ ] Confirmar IP Cloud DDNS, certificado ACME válido e renovação automática.
 - [ ] Confirmar Hotspot HTTPS com hostname IP Cloud e API HTTPS na porta 8443.
+- [ ] Confirmar anúncio captive-portal via DHCP e https-redirect=no.
 - [ ] Confirmar que form login, CHAP e link Trial usam https://$(hostname)/login, sem POST de credenciais em HTTP.
 - [ ] Confirmar exportação do certificado para o Container e restart somente após mudança de fingerprint.
 - [ ] Confirmar scheduler de refresh no startup e diariamente.
