@@ -15,6 +15,8 @@ O USB contém arquivos sensíveis. Guarde-o fisicamente protegido. O backup bin�
 
 ## Antes de fazer backup
 
+**Backup inicial antes da instalação:** antes de executar os templates, faça pelo WinBox/Terminal `/system backup save name=baseline password=<senha-forte>` e copie o arquivo `.backup` para o USB. O template 06 só funciona depois de criar appRoot/rootfs, data, certs e portal com o template 16.
+
 1. Confirmar o nome real do disco em /disk print e /file print.
 2. Confirmar o prefixo persistente (flash/ ou raiz).
 3. Editar no template o nome do USB, o rótulo e uma senha forte de backup.
