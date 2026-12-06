@@ -73,6 +73,7 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"Mercado Pago não aceitou esse Access Token"})
 		return
 	}
+	previousAccountID := a.store.getMPAccountID()
 	encrypted, err := a.vault.seal(token)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível proteger a credencial"})
@@ -91,5 +92,6 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		"saved": true,
 		"account_id": account.ID,
 		"nickname": account.Nickname,
+		"same_merchant": previousAccountID != 0 && previousAccountID == account.ID,
 	})
 }
