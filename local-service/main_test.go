@@ -8,6 +8,24 @@ import (
 	"testing"
 )
 
+func TestPasswordVaultEncryptsAndDecrypts(t *testing.T) {
+	key := "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	vault, err := newPasswordVault(key)
+	if err != nil { t.Fatal(err) }
+	encrypted, err := vault.seal("correct horse battery staple")
+	if err != nil { t.Fatal(err) }
+	if encrypted == "correct horse battery staple" { t.Fatal("password was not encrypted") }
+	decrypted, err := vault.open(encrypted)
+	if err != nil { t.Fatal(err) }
+	if decrypted != "correct horse battery staple" { t.Fatal("password round trip failed") }
+}
+
+func TestNormalizePhone(t *testing.T) {
+	if got := normalizePhone("(51) 99999-8888"); got != "51999998888" { t.Fatalf("unexpected normalized phone: %s", got) }
+	if !validPhone("51999998888") { t.Fatal("valid Brazilian phone rejected") }
+	if validPhone("123") { t.Fatal("short phone accepted") }
+}
+
 func TestNormalizeStatus(t *testing.T) {
 	cases := map[string]string{
 		"approved":"approved",
