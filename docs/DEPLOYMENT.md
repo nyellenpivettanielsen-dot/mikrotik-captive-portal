@@ -1,91 +1,97 @@
 # Implantação controlada no E50UG
 
-## Estado atual
+## Estado
 
-O repositório contém um **protótipo funcional em código**, incluindo criação de cobrança Pix, consulta server-side, provisionamento e vencimento absoluto. Isso não significa que esteja pronto para produção: nada foi instalado nem homologado no E50UG físico, e o checkout permanece desativado no portal.
+O repositório contém portal, serviço Go ARMv5, painel administrativo, consulta Pix server-side, provisionamento Hotspot, ledger de créditos de 24h e reconciliação de reembolsos/chargebacks. Nada foi instalado nem homologado no E50UG físico. O checkout continua desativado até TLS e rede estarem configurados.
 
-**Não aceitar pagamentos reais e não habilitar Container em produção.**
-
-## Etapa 0 — preservar o equipamento
-
-1. Não resetar o MikroTik.
-2. Criar backup binário e export textual em local seguro.
-3. Executar somente `routeros/00-preflight.rsc`.
-4. Inspecionar também portas Ethernet, bridge ports, interface lists, DHCP client, rotas e DNS.
-5. Confirmar com o provedor se a WAN usa DHCP, PPPoE, IP estático, VLAN ou vínculo de MAC.
-6. Inspecionar os arquivos Hotspot já existentes antes de copiar ou substituir qualquer arquivo.
-
-O preflight é somente leitura. Redigir números de série, MACs, IPs públicos e dados de clientes antes de compartilhar a saída.
-
-## Etapa 1 — topologia e rede
-
-Topologia desejada:
+## Arquitetura definida
 
 ```text
 Internet Ethernet do provedor
           |
           v
-MikroTik E50UG (WAN + LAN/Hotspot)
+MikroTik E50UG (WAN, LAN, DHCP, Hotspot, firewall)
           |
           v
-Roteador Wi-Fi em modo Access Point / Bridge
+Roteador Wi-Fi em Access Point / Bridge
           |
           v
-Dispositivos dos clientes
+Celulares e notebooks
 ```
 
-Não presumir que ether1 é WAN ou que ether2 é LAN até conferir a configuração real. Definir WAN/LAN, bridge, DHCP, DNS, NAT e firewall com base na saída do aparelho. O AP deve deixar DHCP e NAT próprios desligados para que os clientes recebam endereços e gateway do MikroTik.
+Portal, backend, estado JSON, tokens cifrados e certificados ficam no próprio MikroTik. USB é somente para backup. O serviço usa Container ARMv5 porque RouterOS nativo não oferece um endpoint HTTP público seguro e customizável para o portal chamar sem expor credenciais do Mercado Pago.
+
+## Etapa 0 — preservar
+
+1. Não resetar o MikroTik.
+2. Fazer backup binário criptografado e verificar cópia no USB.
+3. Executar somente routeros/00-preflight.rsc.
+4. Inspecionar portas, bridge ports, interface lists, DHCP client, rotas, DNS, serviços, firewall, arquivos e discos.
+5. Confirmar com o provedor DHCP, PPPoE, IP estático, VLAN ou vínculo MAC.
+6. Inspecionar os arquivos Hotspot existentes antes de substituir qualquer coisa.
+
+## Etapa 1 — rede
+
+Não presumir WAN/LAN antes de revisar o preflight. O cabo do provedor pode entrar na ether1, que é PoE IN, mas o método de autenticação precisa ser confirmado. Definir bridge, DHCP, DNS, NAT e firewall de acordo com a configuração real. O roteador Wi-Fi será AP/Bridge com DHCP/NAT próprios desligados.
 
 ## Etapa 2 — Hotspot local
 
-1. Confirmar interface LAN, endereço, pool DHCP e DNS.
-2. Confirmar se já existe Hotspot; não criar um segundo servidor sobre a mesma interface.
-3. Fazer cópia dos arquivos atuais antes de transferir o portal.
-4. Confirmar os métodos `login-by` e o perfil efetivamente utilizado.
-5. Configurar `plano-24h` com `shared-users=3`; não usar `session-timeout=1d` como substituto da validade comercial.
-6. Configurar Trial de 10 minutos / reset em 1 dia apenas depois de preservar os métodos de autenticação existentes.
-7. Testar login, Trial e 1/2/3/4 sessões usando um notebook por cabo, antes de ligar o AP.
+- Confirmar interface LAN, pool DHCP, DNS e servidor Hotspot.
+- Criar/atualizar o perfil plano-24h com shared-users=3.
+- O session-timeout=1d não substitui a validade comercial absoluta.
+- Configurar Trial de 10m/reset 1d preservando métodos de login existentes.
+- Copiar portal somente após backup dos arquivos originais.
+- Testar login, Trial e 1/2/3/4 sessões usando notebook por cabo.
 
-## Etapa 3 — serviço Pix local
+## Etapa 3 — Container na NAND interna
 
-O serviço Go usa imagem linux/arm/v5, HTTPS, Mercado Pago server-side e REST RouterOS. O E50UG reportou EN7562CT, 512 MB RAM e NAND de 128 MB; o diagnóstico anterior encontrou cerca de 104,4 MB livres, sem pacote Container instalado e sem VETH.
+O requisito é manter root-dir, estado e certificados na NAND; USB somente backup. A MikroTik recomenda armazenamento externo para volumes Container e desaconselha NAND interna. Esta é uma exceção assumida, não uma recomendação do fabricante.
 
-A documentação MikroTik recomenda armazenamento externo e desaconselha volumes de Container na NAND interna. **Não instalar** até medir o tamanho do pacote, imagem extraída, root-dir, banco e certificados, manter margem livre e aprovar um plano de recuperação. Se não couber com segurança, interromper a opção local sem forçar a NAND.
+O E50UG/EN7562CT só aceita imagens arm32v5. O diagnóstico anterior encontrou cerca de 104,4 MB livres, mas precisamos medir o pacote Container e a extração real. Se a margem restante for insegura, parar.
 
-Antes de ativar Container também é necessário verificar o procedimento de confirmação física exigido pelo RouterOS/device-mode. Não iniciar essa etapa remotamente nem sem backup e acesso físico.
+1. Confirmar prefixo NAND persistente em /file print detail (se existir pasta flash, usar dentro dela).
+2. Instalar pacote Container exatamente compatível com RouterOS instalado.
+3. Ativar Container em device-mode somente com backup e acesso físico; confirmar no botão conforme o RouterOS solicitar.
+4. Importar TAR ARMv5 construído no computador via /container/add file=....
+5. Definir root-dir e mounts dentro da NAND confirmada.
+6. Criar VETH/bridge privada, NAT de saída e regras de acesso mínimas.
+7. Configurar variáveis do local-service/config.example.env sem colocar valores reais no GitHub.
+8. Iniciar Container e medir novamente NAND e RAM.
 
-## Etapa 4 — segurança e conectividade
+## Etapa 4 — segurança, TLS e Mercado Pago
 
-- Portal e API somente HTTPS com certificados confiáveis para os clientes.
-- A URL em `hotspot/pix-config.js` deve permanecer vazia até validar DNS, certificado, VETH, rotas, firewall e CORS.
-- Access Token Mercado Pago apenas no ambiente protegido do serviço.
-- REST apenas por HTTPS, com certificado validado e usuário dedicado; nunca usar o administrador principal.
-- Restringir a conta REST ao IP /32 do container e restringir `www-ssl`/firewall.
-- Não expor Winbox, SSH, API ou REST à WAN ou à rede de clientes.
-- Não enviar senhas, tokens, CPFs, telefones ou exports sensíveis ao GitHub.
-- Usar credenciais de teste do Mercado Pago até concluir a homologação.
-
-O painel `/admin` permite validar e trocar Access Token. O token atual e os tokens por pedido ficam cifrados no state.json; configure `ADMIN_PASSWORD` e `ADMIN_ALLOWED_CIDRS` com IPs administrativos, nunca com a rede Hotspot de clientes.
+- Portal e API precisam de HTTPS confiável para os celulares.
+- Domínio DNS e certificados precisam corresponder aos nomes acessados.
+- O serviço usa REST RouterOS por HTTPS, usuário dedicado e origem /32.
+- O painel /admin exige Basic Auth, allowlist CIDR e HTTPS.
+- ADMIN_ALLOWED_CIDRS deve ser IP de administração, nunca rede Hotspot.
+- Access Token é validado e cifrado no state.json. Cada pedido guarda sua credencial cifrada.
+- Usar credenciais de teste do Mercado Pago.
 
 ## Etapa 5 — homologação
 
-Seguir integralmente `docs/ACCEPTANCE-TESTS.md`. Incluir pelo menos:
-- cadastro e autenticação CHAP;
-- até três sessões simultâneas e rejeição da quarta;
-- Trial e comportamento com MAC aleatório;
+Seguir docs/ACCEPTANCE-TESTS.md:
+- login CHAP e Trial;
+- 3 sessões e rejeição da quarta;
 - Pix pendente/aprovado/rejeitado/expirado;
 - provisionamento somente após confirmação server-side;
 - renovação antecipada e após vencimento;
-- estorno/chargeback;
-- reinício do serviço/roteador, NTP e perda de internet;
-- backup e restauração conjunta do banco e da chave AES.
+- chargeback/reembolso de um e de múltiplos créditos;
+- reinício, NTP, falha de internet e recuperação;
+- painel administrativo fora/dentro da allowlist;
+- backup e restauração pelo USB.
 
-## Limitações conhecidas
+## Backup
 
-- O painel administrativo para trocar conta/token Mercado Pago ainda não existe.
-- O tratamento de estorno/chargeback e a linha do tempo de renovações precisam de revisão e testes adicionais.
-- O JSON local não é banco transacional e ainda não tem retenção automatizada robusta.
-- O serviço roda como root dentro do container.
-- A instalação e o desempenho no E50UG físico ainda não foram testados.
+Use routeros/06-usb-backup-template.rsc manualmente depois de confirmar o nome do disco e o caminho NAND. Inclua backup RouterOS criptografado, state.json, certificados/chaves e a chave DATA_ENCRYPTION_KEY guardada separadamente. O backup binário é específico do equipamento.
 
-Acompanhe `docs/PRE-INSTALL-READINESS.md` e `docs/IMPLEMENTATION-STATUS.md`. O checkout só deve ser habilitado depois de todos os bloqueios e testes resolvidos.
+## Limitações reais
+
+- Não foi executado no hardware físico.
+- NAND interna para Container contraria recomendação do fabricante.
+- Certificado público confiável e domínio ainda não foram definidos.
+- IPs finais de WAN/LAN/VETH e allowlist de administração dependem do preflight da rede.
+- Backup e restauração ainda precisam de teste com o USB real.
+- Reembolso/chargeback é consultado periodicamente, não instantaneamente.
+
+Não aceitar pagamentos reais nem declarar produção pronta antes de todos os testes físicos.
