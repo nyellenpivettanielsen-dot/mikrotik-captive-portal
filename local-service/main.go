@@ -462,7 +462,10 @@ func (a *app) reconcile(ctx context.Context) {
 			token, tokenErr := a.tokenForOrder(o)
 			if tokenErr == nil {
 				if status, statusErr := a.payments.status(ctx, o.ProviderID, token); statusErr == nil {
+					if status == "pending" { status = "expired" }
 					_ = a.applyProviderStatus(ctx, o, status)
+					o.Status = status
+					o.LastProviderCheckAt = now
 				}
 			}
 		}
