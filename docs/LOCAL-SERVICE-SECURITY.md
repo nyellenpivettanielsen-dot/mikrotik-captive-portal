@@ -6,7 +6,7 @@ Este guia descreve os parâmetros do protótipo. Não executar os comandos de at
 
 - `MP_ACCESS_TOKEN`: token privado Mercado Pago. Usar credencial de teste durante homologação.
 - `DATA_ENCRYPTION_KEY`: chave aleatória de 32 bytes codificada em Base64. Gerar fora do roteador com `openssl rand -base64 32`; guardar cópia offline segura. Perder essa chave impede descriptografar as senhas guardadas.
-- `PORTAL_ORIGIN`: origem exata que serve o login, por exemplo `http://10.0.0.1`; não usar wildcard.
+- `PORTAL_ORIGIN`: origem HTTPS exata que serve o login; não usar wildcard.\n- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave privada usados pela API local; obrigatórios.
 - `ROUTEROS_REST_URL`: URL HTTPS do RouterOS, incluindo `/rest`, com hostname/IP presente no certificado.
 - `ROUTEROS_USERNAME` e `ROUTEROS_PASSWORD`: conta REST dedicada, nunca o administrador principal.
 - `ROUTEROS_CA_FILE`: caminho opcional para o certificado CA público que assinou o certificado HTTPS do RouterOS. Nunca desativar validação TLS.
@@ -44,11 +44,11 @@ O serviço deve estar em uma VETH/rede privada, sem endereço público. O Router
 - DNS configurado;
 - `api.mercadopago.com` por HTTPS de saída.
 
-Clientes Hotspot só devem alcançar a API local pela porta encaminhada especificamente para o container; não devem alcançar REST/Winbox/SSH do roteador. A URL final do serviço só será preenchida em `hotspot/pix-config.js` depois de validar firewall, NAT, rota, CORS e certificado.
+Clientes Hotspot só devem alcançar a API local pela porta encaminhada especificamente para o container; não devem alcançar REST/Winbox/SSH do roteador. A URL final do serviço só será preenchida em `hotspot/pix-config.js` depois de validar HTTPS confiável do portal e da API, firewall, NAT, rota e CORS. Não enviar senha de cliente por HTTP.
 
 ## Cadastro e renovação
 
-- O nome do usuário é o telefone normalizado em dígitos.
+- O portal e a API precisam operar em HTTPS com certificado confiável antes de coletar senha. O nome do usuário é o telefone normalizado em dígitos.
 - O CPF é validado e enviado ao Mercado Pago como identificação do pagador; não é persistido no JSON local.
 - A senha escolhida no checkout é a senha usada no login Hotspot.
 - A senha é cifrada com AES-256-GCM antes de persistir; o texto puro só existe em memória durante o processamento.
