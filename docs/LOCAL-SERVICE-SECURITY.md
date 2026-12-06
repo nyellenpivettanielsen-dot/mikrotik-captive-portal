@@ -1,78 +1,62 @@
-# Segurança e configuração do serviço local
+# Segurança do serviço local
 
-Este guia descreve os parâmetros do protótipo. Não executar os comandos de ativação no roteador antes do preflight, backup, confirmação de espaço e revisão da topologia.
+Este serviço roda no próprio E50UG. Não há backend externo. O state.json, root-dir e certificados ficam na NAND interna por requisito; USB é somente backup. A decisão contraria a recomendação MikroTik de usar disco externo para volumes Container, então a margem NAND precisa ser medida.
 
-## Variáveis obrigatórias do container
+## Segredos
 
-- `MP_ACCESS_TOKEN`: token privado Mercado Pago. Usar credencial de teste durante homologação.
-- `DATA_ENCRYPTION_KEY`: chave aleatória de 32 bytes codificada em Base64. Gerar fora do roteador com `openssl rand -base64 32`; guardar cópia offline segura. Perder essa chave impede descriptografar as senhas guardadas.
-- `PORTAL_ORIGIN`: origem HTTPS exata que serve o login; não usar wildcard.
-- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave privada usados pela API local; obrigatórios.
-- `ROUTEROS_REST_URL`: URL HTTPS do RouterOS, incluindo `/rest`, com hostname/IP presente no certificado.
-- `ROUTEROS_USERNAME` e `ROUTEROS_PASSWORD`: conta REST dedicada, nunca o administrador principal.
-- `ROUTEROS_CA_FILE`: caminho opcional para o certificado CA público que assinou o certificado HTTPS do RouterOS. Nunca desativar validação TLS.
-- `HOTSPOT_PROFILE`: perfil de usuário Hotspot existente; padrão `plano-24h`.
-- `DATA_FILE`: arquivo persistente dentro do volume `root-dir`; padrão `/var/lib/hotspot/orders.json`.
-- `PRICE_CENTS`: padrão 1500; manter fixo no servidor, não aceitar preço do browser.
+- Access Token Mercado Pago somente no backend. Na primeira inicialização é fornecido por variável; depois é cifrado e persistido no state.json.
+- Cada cobrança guarda uma cópia cifrada do token que a criou, para que a troca da conta não interrompa reconciliação de pedidos antigos.
+- Senhas Hotspot são cifradas com AES-256-GCM.
+- `DATA_ENCRYPTION_KEY` deve ser 32 bytes aleatórios em Base64. Faça cópia segura junto do backup; sem ela não é possível abrir os dados cifrados.
+- Não inserir token, senha, CPF ou dados de clientes no GitHub, HTML, JavaScript, URL ou logs.
 
-Segredos não podem ir em HTML, JavaScript, GitHub, URL, logs ou export público. Variáveis do container ficam visíveis a administradores do roteador; proteger Winbox e acesso administrativo.
+## Painel administrativo Mercado Pago
 
-## Troca de conta Mercado Pago
+O painel local está em `/admin`:
+- HTTPS obrigatório;
+- Basic Auth com usuário fixo `admin` e senha forte `ADMIN_PASSWORD` (mínimo 16 caracteres);
+- allowlist `ADMIN_ALLOWED_CIDRS`, limitada a IP/CIDR de gestão;
+- rate limit;
+- validação do token no endpoint `/users/me` antes de salvar;
+- token salvo cifrado, nunca retornado ao navegador.
 
-O painel administrativo ainda não foi implementado. Enquanto isso, trocar de conta exige atualizar MP_ACCESS_TOKEN no ambiente do container pelo acesso administrativo ao RouterOS e reiniciar o container. Não inserir o token em arquivos do portal, no GitHub ou em chats.
+Nunca incluir a rede inteira dos clientes na allowlist. Preferir uma porta ou sub-rede física de administração separada.
 
-## Conta REST dedicada
+## REST RouterOS
 
-A API REST autentica como um usuário RouterOS e aplica as políticas desse usuário. Para criar/alterar usuários Hotspot, o protótipo precisa de `read,write,api,rest-api`. A política `write` é ampla e não limita a conta somente ao menu Hotspot. Por isso:
-- usar usuário exclusivo do serviço, sem grupo `full`;
-- restringir o endereço do usuário ao IP fixo do container (/32);
-- restringir `www-ssl available-from` ao IP do container;
-- manter a porta HTTPS inacessível pela rede de clientes e WAN;
-- habilitar somente HTTPS, certificado confiável e TLS 1.2;
-- não fornecer a senha administrativa principal ao serviço.
+A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é ampla e não limita a conta somente a Hotspot. Por isso:
+- não usar grupo `full` nem a conta principal;
+- restringir origem ao IP /32 do Container;
+- habilitar somente `www-ssl` com certificado confiável;
+- restringir `www-ssl available-from` e firewall ao Container;
+- não expor REST, Winbox, SSH ou API à WAN ou à rede Hotspot;
+- validar certificado TLS sempre.
 
-Exemplo ilustrativo — substituir nomes, IPs e certificado após mapear a topologia; não executar literalmente:
+## Portal e API
 
-```routeros
-/user/group/add name=hotspot-pix policy=read,write,api,rest-api
-/user/add name=hotspot-pix group=hotspot-pix address=CONTAINER_VETH_IP/32 password="GERAR-SEGREDO-LONGO-FORA-DO-GITHUB"
-/ip/service/set www-ssl disabled=no certificate=ROUTER_CERT available-from=CONTAINER_VETH_IP/32
-/ip/service/webserver/set rest-plain=no
-```
+O portal e a API precisam de HTTPS confiável nos dispositivos dos clientes. Certificados autoassinados não são adequados para um Hotspot público. O domínio e os nomes DNS precisam corresponder aos certificados e ser definidos após conhecer a topologia e o domínio disponível.
 
-A regra de firewall para permitir HTTPS do container ao próprio roteador deve ser posicionada antes da regra final de drop da cadeia input, com interface e IP de origem específicos. Não abrir 443 para a rede Hotspot inteira.
+A API deve ser acessível aos clientes apenas na porta encaminhada para o Container. A VETH não deve ser exposta diretamente à WAN.
 
-## HTTPS do portal e da API
+## Cobrança, renovação e reversão
 
-O portal Hotspot deve usar um certificado confiável e o método HTTPS do Hotspot; o hostname do certificado precisa corresponder ao DNS do portal. A API local também serve HTTPS com TLS_CERT_FILE e TLS_KEY_FILE. O navegador deve acessar a API por URL https:// e o CORS deve usar a origem HTTPS exata. Não usar certificado autoassinado que os clientes não confiem, nem enviar senha por HTTP. A chave do certificado montada no container deve ficar protegida.
+Cada pagamento aprovado adiciona um crédito de 24 horas ao ledger da conta. Uma renovação soma 24 horas ao prazo existente; se já venceu, o novo crédito começa na aprovação. Quando o Mercado Pago informa reembolso/chargeback, o crédito daquele pagamento é revertido e a validade é recalculada a partir dos demais créditos não revertidos. A reconciliação é periódica, portanto não instantânea.
 
-## Rede
+## Persistência
 
-O serviço deve estar em uma VETH/rede privada, sem endereço público. O RouterOS precisa permitir que o container alcance:
-- o próprio RouterOS em HTTPS/REST;
-- DNS configurado;
-- `api.mercadopago.com` por HTTPS de saída.
+O JSON é gravado em arquivo temporário, sincronizado e renomeado atomicamente. Isso reduz risco de arquivo parcialmente gravado, mas não oferece transações entre vários arquivos nem substitui backup. O backup deve incluir:
+- backup binário RouterOS criptografado;
+- state.json;
+- certificados e chave privada TLS;
+- cópia segura da DATA_ENCRYPTION_KEY;
+- senha de recuperação do backup.
 
-Clientes Hotspot só devem alcançar a API local pela porta encaminhada especificamente para o container; não devem alcançar REST/Winbox/SSH do roteador. A URL final do serviço só será preenchida em `hotspot/pix-config.js` depois de validar HTTPS confiável do portal e da API, firewall, NAT, rota e CORS. Não enviar senha de cliente por HTTP.
+O script `routeros/06-usb-backup-template.rsc` é manual e precisa ser adaptado ao nome do disco e caminho NAND vistos no aparelho.
 
-## Cadastro e renovação
+## Riscos e validações restantes
 
-- O portal e a API precisam operar em HTTPS com certificado confiável antes de coletar senha. O nome do usuário é o telefone normalizado em dígitos.
-- O CPF é validado e enviado ao Mercado Pago como identificação do pagador; não é persistido no JSON local.
-- A senha escolhida no checkout é a senha usada no login Hotspot.
-- A senha é cifrada com AES-256-GCM antes de persistir; o texto puro só existe em memória durante o processamento.
-- Renovação exige o mesmo telefone e senha já registrados.
-- Usuários preexistentes no RouterOS que não estejam no banco local são recusados para evitar sobrescrever contas sem autenticação; precisam de migração administrativa controlada.
-- Uma cobrança pendente por telefone é permitida por vez.
-- Após confirmação server-side, o serviço cria/atualiza o usuário no perfil configurado e define vencimento absoluto 24h adiante; renovações antecipadas somam 24h ao vencimento atual.
-- Ao vencer, o serviço desabilita o usuário e remove sessões ativas.
-
-## Limitações ainda abertas
-
-- Painel administrativo de troca de conta Mercado Pago ainda não existe.
-- O worker consulta periodicamente pagamentos aprovados para detectar estorno/rejeição e revogar o acesso quando o pagamento revertido for o último que sustentou a conta; a detecção não é instantânea e requer homologação.
-- O JSON local é protótipo, não banco transacional; precisa de retenção, backup/restauração e teste de queda de energia.
-- A chave AES e o JSON precisam ser copiados juntos em backup seguro.
-- A execução e o estado ficarão na NAND interna conforme requisito, apesar de a MikroTik recomendar disco externo para volumes Container. A escrita JSON é sincronizada em disco e deve ser monitorada; não ativar sem medir espaço e aceitar o risco de desgaste.
-- Não há suporte para múltiplas instâncias do serviço.
-- Não ativar em produção até concluir os testes de aceitação e validar o E50UG real.
+- Container roda como root dentro do ambiente Linux.
+- NAND interna é usada apesar da recomendação MikroTik por armazenamento externo.
+- Compatibilidade do pacote Container, espaço após extração e desgaste precisam ser medidos.
+- Domínio/certificados, VETH, firewall, allowlist de administração e backup/restore precisam ser homologados no E50UG físico.
+- Testar com credenciais Mercado Pago de teste antes de qualquer cobrança real.
