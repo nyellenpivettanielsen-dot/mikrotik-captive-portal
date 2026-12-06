@@ -13,6 +13,6 @@
     :put ("Perfil " . $profileName . " atualizado.")
 }
 
-:put "ATENCAO: session-timeout=0s limita cada sessao, nao e validade absoluta desde o pagamento."
+:put "ATENCAO: session-timeout=0s nao aplica limite por sessao, nao e validade absoluta desde o pagamento."
 :put "NAO use session-timeout ou limit-uptime como substituto do vencimento absoluto mantido pelo servico."
 :put "Perfil pronto. Ainda nao existe fluxo Pix de producao nem provisionamento automatico."
