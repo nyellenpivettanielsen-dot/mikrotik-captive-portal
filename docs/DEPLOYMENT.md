@@ -34,7 +34,7 @@ Portal, backend, estado JSON, tokens cifrados e certificados ficam no próprio M
 
 Não presumir WAN/LAN antes de revisar o preflight. O cabo do provedor pode entrar na ether1, que é PoE IN, mas o método de autenticação precisa ser confirmado. Definir bridge, DHCP, DNS, NAT e firewall de acordo com a configuração real. O roteador Wi-Fi será AP/Bridge com DHCP/NAT próprios desligados.
 
-## Etapa 2 — Hotspot local
+Antes de copiar o portal, executar routeros/16-create-local-directories-template.rsc para preparar rootfs/data/certs/portal e preservar os arquivos originais. Depois do upload, usar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil ao portal novo.\n\n## Etapa 2 — Hotspot local
 
 - Confirmar interface LAN, pool DHCP, DNS e servidor Hotspot.
 - Criar/atualizar o perfil plano-24h com shared-users=3.
