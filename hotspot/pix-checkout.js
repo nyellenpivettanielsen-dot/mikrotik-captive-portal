@@ -28,10 +28,18 @@
     });
   }
   if (apiBase) {
-    submit.disabled = false;
-    submit.textContent = "Gerar Pix de R$ 15,00";
-    recoverSubmit.disabled = false;
-    message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
+    request("/api/v1/config", { method: "GET" }).then(function (config) {
+      if (!config.pix_enabled) {
+        message("Pix ainda não disponível. O administrador precisa configurar a conta Mercado Pago no painel local.");
+        return;
+      }
+      submit.disabled = false;
+      submit.textContent = "Gerar Pix de R$ 15,00";
+      recoverSubmit.disabled = false;
+      message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
+    }).catch(function () {
+      message("Serviço Pix indisponível no momento. Tente novamente mais tarde.");
+    });
   }
   form.addEventListener("submit", function (event) {
     event.preventDefault();
