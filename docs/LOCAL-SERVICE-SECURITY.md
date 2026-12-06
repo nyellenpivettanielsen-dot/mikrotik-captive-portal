@@ -48,7 +48,7 @@ Clientes Hotspot só devem alcançar a API local pela porta encaminhada especifi
 
 ## Cadastro e renovação
 
-- O nome do usuário é o telefone normalizado em dígitos.
+- O nome do usuário é o telefone normalizado em dígitos.\n- O CPF é validado e enviado ao Mercado Pago como identificação do pagador; não é persistido no JSON local.
 - A senha escolhida no checkout é a senha usada no login Hotspot.
 - A senha é cifrada com AES-256-GCM antes de persistir; o texto puro só existe em memória durante o processamento.
 - Renovação exige o mesmo telefone e senha já registrados.
