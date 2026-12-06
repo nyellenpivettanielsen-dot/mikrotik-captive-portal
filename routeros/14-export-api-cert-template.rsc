@@ -29,8 +29,10 @@
     :if ([:len $cids] = 0) do={ :error "Container hotspot-pix-service nao encontrado." }
     :local cid [:pick $cids 0]
     :do { /container stop $cid } on-error={}
-    :delay 2s
+    :delay 3s
     /container start $cid
+    :delay 5s
+    :if ([/container get $cid status] != "running") do={ :error "Container nao iniciou; fingerprint nao foi atualizado e o scheduler tentara novamente." }
     :set lastPixFingerprint $fingerprint
     :put "Certificado API exportado e Container reiniciado."
 } else={
