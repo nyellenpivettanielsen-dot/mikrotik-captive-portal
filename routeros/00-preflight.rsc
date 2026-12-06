@@ -10,9 +10,6 @@
 /system device-mode print
 :put "=== PACKAGES ==="
 /system package print
-:put "=== CONTAINER CONFIG/EXISTING CONTAINERS ==="
-/container config print
-/container print detail
 :put "=== VETH / BRIDGES / IP ADDRESSES ==="
 /interface veth print detail
 /interface bridge print detail
