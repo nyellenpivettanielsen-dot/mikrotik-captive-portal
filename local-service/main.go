@@ -156,8 +156,9 @@ func (a *app) getPayment(w http.ResponseWriter,r *http.Request) {
 	if order.Status=="pending" {
 		status,err:=a.payments.status(r.Context(),order.ProviderID)
 		if err!=nil { writeJSON(w,http.StatusServiceUnavailable,map[string]string{"error":"payment status temporarily unavailable"}); return }
-		if status!=order.Status {
+		if status!=order.Status || order.LastProviderCheckAt.IsZero() {
 			order.Status=status
+			order.LastProviderCheckAt=time.Now().UTC()
 			if err:=a.store.put(order); err!=nil { writeJSON(w,http.StatusInternalServerError,map[string]string{"error":"could not persist payment status"}); return }
 		}
 	}
@@ -214,16 +215,32 @@ func (a *app) runWorker() {
 
 func (a *app) reconcile(ctx context.Context) {
 	for _,o:=range a.store.listOrders() {
-		if o.Status=="pending" && o.ProviderID!="" {
+		shouldCheck:=o.Status=="pending" || (o.Status=="approved" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt)>=5*time.Minute))
+		if shouldCheck && o.ProviderID!="" {
 			status,err:=a.payments.status(ctx,o.ProviderID)
-			if err==nil && status!=o.Status {
-				o.Status=status
+			if err==nil {
+				o.LastProviderCheckAt=time.Now().UTC()
+				if status!=o.Status { o.Status=status }
 				if err:=a.store.put(o); err!=nil { log.Printf("could not persist payment status") }
 			}
 		}
 		latest,err:=a.store.get(o.PublicID)
-		if err==nil && latest.Status=="approved" && !latest.Provisioned {
+		if err!=nil { continue }
+		if latest.Status=="approved" && !latest.Provisioned {
 			if err:=a.provisionOrder(ctx,latest); err!=nil { log.Printf("provisioning retry pending for order %s",latest.PublicID) }
+			continue
+		}
+		if (latest.Status=="refunded" || latest.Status=="rejected") && latest.Provisioned {
+			acct,ok:=a.store.getAccount(latest.Phone)
+			if ok && acct.LastPaymentID==latest.PublicID && !acct.Disabled {
+				if err:=a.router.disableAndDisconnect(ctx,acct.Phone,acct.RouterOSUserID); err!=nil {
+					log.Printf("payment reversal enforcement retry pending")
+				} else {
+					acct.Disabled=true
+					acct.ExpiresAt=time.Now().UTC()
+					if err:=a.store.putAccount(acct); err!=nil { log.Printf("could not persist payment reversal state") }
+				}
+			}
 		}
 	}
 	for _,acct:=range a.store.listAccounts() {
