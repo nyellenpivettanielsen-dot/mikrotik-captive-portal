@@ -60,7 +60,7 @@
 /container envs add list=$envList key=PRICE_CENTS value="1500"
 
 # RouterOS 7.20.8 usa mounts= e envlists=.
-/container add file=$tarFile interface=veth-pix root-dir=$rootDir mounts=($dataMount . "," . $certMount) envlists=$envList name=$containerName start-on-boot=yes auto-restart-interval=10s
+/container add file=$tarFile interface=veth-pix root-dir=$rootDir mounts=($dataMount . "," . $certMount) envlists=$envList dns=1.1.1.1,1.0.0.1 name=$containerName start-on-boot=yes auto-restart-interval=10s
 
 :put "Container importado. Aguarde status=stopped e depois execute /container start hotspot-pix-service."
 :put "Depois confira /container print detail e acesse https://<dns-name-ip-cloud>:8443/admin a partir do IP administrativo."
