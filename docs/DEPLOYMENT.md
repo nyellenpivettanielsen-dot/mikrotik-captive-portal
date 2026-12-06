@@ -63,7 +63,7 @@ Depois do device-mode, usar os templates 08, 09 e 10 somente após conferir IPs 
 ## Etapa 4 — segurança, TLS e Mercado Pago
 
 - O RouterOS pode obter certificado público Let's Encrypt para o hostname IP Cloud via DNS-01; não exige domínio comprado nem porta 80 aberta para sn.mynetname.net.
-- O mesmo hostname é usado no Hotspot e na API local na porta 8443. O login.html injeta o hostname RouterOS dinamicamente.
+- O mesmo hostname é usado no Hotspot e na API local na porta 8443. O login.html injeta o hostname RouterOS dinamicamente. Com certificado válido, o Hotspot anuncia captive portal por DHCP; manter https-redirect=no para não interceptar TLS de sites externos.
 - Executar scripts 12 e 13; exportar cert/key para o Container com script 14 e agendar atualização com script 15.
 - O certificado do REST interno continua sendo a CA separada criada pelo script 09.
 - O serviço usa REST RouterOS por HTTPS, usuário dedicado e origem /32.
