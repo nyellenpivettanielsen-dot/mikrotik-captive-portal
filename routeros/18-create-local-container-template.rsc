@@ -36,6 +36,8 @@
 :if ([:len [/file find where name=($certDir . "/api.key")]] = 0) do={ :error "Chave TLS api.key nao encontrada; execute script 14." }
 :if ([:len [/file find where name=($certDir . "/router-ca.crt")]] = 0) do={ :error "CA REST router-ca.crt nao encontrada; execute script 09." }
 :if ([:len [/interface veth find where name="veth-pix"]] = 0) do={ :error "VETH veth-pix nao encontrada; execute template 08." }
+:if ([:len [/user find where name="hotspot-pix-service"]] = 0) do={ :error "Usuario REST hotspot-pix-service nao encontrado; execute template 10." }
+:if ([:len [/ip hotspot user profile find where name="plano-24h"]] = 0) do={ :error "Perfil plano-24h nao encontrado; execute template 01." }
 :if ([:len [/container find where name=$containerName]] > 0) do={ :error "Container ja existe; nao execute novamente." }
 :if ([:len [/container envs find where list=$envList]] > 0) do={ :error "Env list ja existe; revise antes de executar." }
 
