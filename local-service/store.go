@@ -39,13 +39,13 @@ func newFileStore(path string) (*fileStore,error) {
 	raw,err:=os.ReadFile(path)
 	if err!=nil && !os.IsNotExist(err) { return nil,err }
 	if err==nil {
-		if err:=json.Unmarshal(raw,&s.data); err!=nil {
+		if err:=json.Unmarshal(raw,&s.data); err!=nil { return nil,err }
+		if s.data.Orders==nil {
 			// One-time compatibility with the initial prototype's orders-only JSON map.
 			var legacy map[string]order
-			if legacyErr:=json.Unmarshal(raw,&legacy); legacyErr!=nil { return nil,err }
+			if legacyErr:=json.Unmarshal(raw,&legacy); legacyErr!=nil { return nil,legacyErr }
 			s.data.Orders=legacy
 		}
-		if s.data.Orders==nil { s.data.Orders=map[string]order{} }
 		if s.data.Accounts==nil { s.data.Accounts=map[string]account{} }
 	}
 	return s,nil
@@ -55,7 +55,7 @@ func (s *fileStore) put(o order) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o.UpdatedAt=time.Now().UTC()
-	if old,ok:=s.data.Orders[o.PublicID]; ok && !o.CreatedAt.IsZero() { o.CreatedAt=old.CreatedAt }
+	if old,ok:=s.data.Orders[o.PublicID]; ok { o.CreatedAt=old.CreatedAt } else if o.CreatedAt.IsZero() { o.CreatedAt=time.Now().UTC() }
 	s.data.Orders[o.PublicID]=o
 	return s.flush()
 }
