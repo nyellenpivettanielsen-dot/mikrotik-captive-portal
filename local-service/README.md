@@ -1,65 +1,76 @@
 # Serviço local Pix — protótipo experimental
 
-API local em Go para o E50UG: cria cobrança Pix no Mercado Pago, consulta a aprovação server-side e, após aprovação, cria/renova usuário Hotspot por REST TLS. Também mantém vencimento absoluto de 24 horas e desabilita/desconecta sessões ao vencer.
+Backend Go para rodar no Container ARMv5 do E50UG. O serviço fica dentro do MikroTik; não usa VPS ou banco externo. O estado JSON e os certificados ficam em diretórios persistentes da NAND, montados no Container. USB é reservado para backup.
 
-**Ainda é experimental. Não instalar em produção nem usar Access Token real.** A imagem e o código passaram por CI, mas não foram executados no E50UG físico nem homologados com Mercado Pago.
+**Ainda não está homologado em hardware. Não aceitar pagamentos reais.**
 
-## Funcionalidades do protótipo
+## Funcionalidades
 
-- Pix fixo em R$ 15,00 (1500 centavos no servidor).
-- QR Code e copia e cola retornados ao portal sem expor Access Token.
-- Consulta do pagamento diretamente à API Mercado Pago.
-- Senha do cliente cifrada em repouso com AES-256-GCM.
-- Criação de usuário Hotspot após aprovação confirmada.
-- Renovação com telefone e a mesma senha; se ainda estiver válido, soma 24h ao vencimento atual; se já venceu, inicia novo prazo de 24h.
-- Vencimento absoluto persistido e rotina de desativação/desconexão.
-- Polling de pedidos pendentes a cada 15 segundos, inclusive depois de reiniciar o serviço.
-- Usuários preexistentes no RouterOS sem registro na base local são recusados para migração administrativa.
+- Pix fixo de R$ 15,00 (1500 centavos definidos no servidor).
+- QR Code e Pix copia e cola.
+- Consulta server-side ao Mercado Pago.
+- Cadastro e renovação por telefone e senha.
+- Senha do Hotspot cifrada em AES-256-GCM.
+- Credencial Mercado Pago cifrada em estado local; cada pedido guarda a credencial usada para continuar consultando pagamentos antigos.
+- Provisionamento após aprovação e vencimento absoluto de 24 horas.
+- Ledger de créditos por pagamento: chargeback/reembolso detectado remove somente o crédito revertido e recalcula os créditos restantes.
+- Worker de reconciliação e expiração.
+- Limpeza de QR, e-mail e senha transitória depois de provisionar.
+- Painel administrativo local `/admin`, com Basic Auth HTTPS, allowlist de IP e validação de novo Access Token.
 
-## Variáveis obrigatórias
+## Variáveis do Container
 
-- `MP_ACCESS_TOKEN`: token privado Mercado Pago; usar credenciais de teste.
-- O formulário também exige CPF válido para identificação do pagador no Mercado Pago; o serviço não guarda o CPF no JSON local.
-- `DATA_ENCRYPTION_KEY`: chave Base64 de 32 bytes para AES-256-GCM.
+Use `config.example.env` como referência. Valores reais são configurados localmente no WinBox, nunca no GitHub.
+
+- `MP_ACCESS_TOKEN`: token privado de teste na primeira inicialização. Depois de salvo cifrado em state.json, o serviço carrega o token do estado local.
+- `DATA_ENCRYPTION_KEY`: Base64 de exatamente 32 bytes aleatórios para AES-256-GCM. Sem essa chave, senhas e tokens cifrados não podem ser recuperados.
 - `PORTAL_ORIGIN`: origem HTTPS exata do portal, sem barra final.
-- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave privada do serviço local; ambos obrigatórios.
+- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave TLS do serviço.
 - `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.
-- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado e restrito ao IP do container.
-- `ROUTEROS_CA_FILE`: caminho opcional para CA confiável do certificado do roteador.
-- `HOTSPOT_PROFILE`: perfil existente, padrão `plano-24h`.
+- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado, nunca o administrador principal.
+- `ROUTEROS_CA_FILE`: CA que valida o certificado HTTPS do RouterOS.
+- `HOTSPOT_PROFILE`: perfil Hotspot existente, padrão `plano-24h`.
 - `PRICE_CENTS`: padrão 1500.
-- `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.\n- `ADMIN_PASSWORD`: senha exclusiva do painel, mínimo 16 caracteres.\n- `ADMIN_ALLOWED_CIDRS`: IP/CIDR administrativo permitido; nunca usar a rede de clientes inteira.
+- `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.
 - `LISTEN_ADDR`: padrão `:8443`.
+- `ADMIN_PASSWORD`: senha do painel, mínimo 16 caracteres.
+- `ADMIN_ALLOWED_CIDRS`: um ou mais IPs/CIDRs administrativos separados por vírgula. Nunca usar a rede dos clientes.
 
-Gere a chave de cifragem fora do roteador com `openssl rand -base64 32`. Guarde-a junto com backup do banco, em local seguro. Sem ela, as senhas cifradas não podem ser recuperadas.
-
-## Rotas
+## Rotas públicas
 
 - `GET /healthz`
-- `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999","cpf":"52998224725","password":"senha-do-cliente"}`
+- `POST /api/v1/payments` com email, telefone, CPF e senha.
 - `GET /api/v1/payments/{id}`
 
-O CPF é validado e enviado ao Mercado Pago para identificação do pagador, mas não é persistido no banco local. O preço é definido no servidor. O status nunca é aceito do navegador. O ID público é aleatório e deve ser tratado como segredo de consulta. O portal preenche o formulário de login quando o serviço confirma que o usuário foi provisionado.
+O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON local. O preço e o estado do pagamento nunca são aceitos do navegador.
 
-## Build e CI
+## Painel administrativo
 
-O CI executa verificação de sintaxe JS, formatação Go, testes, `go vet`, cross-build `linux/arm/v5` e construção de imagem OCI ARMv5 sem publicar em registry. O artefato CI tem retenção temporária de 7 dias.
+- `GET /admin`: interface protegida por Basic Auth e allowlist CIDR.
+- `GET /admin/api/status`: valida a credencial ativa e mostra apenas ID/apelido da conta.
+- `POST /admin/api/token`: valida o token novo em `/users/me`, cifra e salva no state.json.
+- O token nunca é retornado ao navegador nem gravado em log.
+- O acesso ao painel depende de IP administrativo dedicado, senha forte e HTTPS confiável.
 
-Construir em computador de desenvolvimento, nunca no roteador:
+## Build
+
+Construir no computador de desenvolvimento, nunca no MikroTik:
 
 ```sh
 docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
 ```
 
+O Dockerfile usa `scratch`, binário estático e CA bundle; não inclui shell ou gerenciador de pacotes.
+
 ## Limites críticos
 
-- O E50UG usa EN7562CT e aceita apenas imagens arm32v5 no Container.
-- A MikroTik recomenda armazenamento externo e desaconselha volumes de container na NAND interna de 128 MB. Este projeto não presume USB; só avançar se o preflight comprovar espaço seguro.
-- O processo roda como root dentro do container para gravar no volume persistente. Isolar rede, revisar imagem e restringir o serviço.
-- O usuário REST precisa de `read,write,api,rest-api`; `write` é uma permissão ampla. Restringir por IP de origem, firewall e `www-ssl available-from`.
-- O JSON é protótipo, não banco transacional; não há limpeza/retention automatizada, cluster ou recuperação garantida após falha elétrica.
-- O serviço mantém ledger de créditos de 24h por pagamento. Reembolso/chargeback detectado na consulta periódica remove somente o crédito revertido e recalcula a validade dos demais pagamentos.
-- A troca de conta Mercado Pago é feita pelo painel local restrito; o token é validado e salvo cifrado. A chave AES e o arquivo state.json precisam entrar juntos no backup.
-- Não habilitar container/device-mode nem configurar URL do portal antes de backup, preflight e teste físico.
+- E50UG/EN7562CT aceita somente imagens arm32v5.
+- A MikroTik recomenda disco externo para volumes Container e desaconselha NAND interna. Este projeto mantém root-dir e dados na NAND por requisito, o que exige medir espaço e aceitar risco de desgaste.
+- O serviço roda como root dentro do Container para escrever no volume; rede deve ser isolada e portas expostas reduzidas ao mínimo.
+- REST precisa de `read,write,api,rest-api`; `write` é amplo. Restringir por IP /32, firewall e certificado.
+- JSON local tem gravação temporária, fsync e rename, mas não é banco transacional multi-arquivo.
+- Reconciliação de reembolso/chargeback é periódica, não instantânea; testar estados reais Mercado Pago.
+- O painel e o serviço ainda não foram executados no E50UG físico.
+- Domínio/certificado público confiável, IP administrativo, VETH e regras de NAT ainda dependem da topologia real.
 
-Consulte `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
+Consulte `docs/INTERNAL-NAND-DEPLOYMENT.md`, `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
