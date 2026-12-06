@@ -31,6 +31,7 @@
     event.preventDefault();
     if (!apiBase || polling) return;
     var email = document.getElementById("pix-email").value.trim();
+    var cpf = document.getElementById("pix-cpf").value.replace(/[^0-9]/g, "");
     var phone = document.getElementById("pix-phone").value.trim();
     var password = document.getElementById("pix-password").value;
     submit.disabled = true;
@@ -38,7 +39,7 @@
     request("/api/v1/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, phone: phone, password: password })
+      body: JSON.stringify({ email: email, phone: phone, cpf: cpf, password: password })
     }).then(function (payment) {
       activePaymentId = payment.id;
       copyField.value = payment.qr_code || "";
