@@ -59,4 +59,4 @@ jobs:
           path: |
             local-service/dist/payment-service
             local-service/dist/hotspot-pix-armv5.tar
-          retention-days: 7
+          retention-days: 30
