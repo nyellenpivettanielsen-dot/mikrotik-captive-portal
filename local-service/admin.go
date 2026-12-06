@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"log"
 	"strings"
 	"time"
 )
@@ -79,8 +80,7 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if host == "" { host = r.RemoteAddr }
 	// Never log the token or its request body.
-	// The account ID and source IP are operational audit metadata.
-	_ = host
+	log.Printf("Mercado Pago credential updated: account_id=%d source=%s", account.ID, host)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"saved": true,
 		"account_id": account.ID,
