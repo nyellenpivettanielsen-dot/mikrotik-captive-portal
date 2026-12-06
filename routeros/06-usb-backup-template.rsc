@@ -31,6 +31,9 @@
 /file copy ($appRoot . "/data") name=($backupDir . "/data")
 /file copy ($appRoot . "/certs") name=($backupDir . "/certs")
 /file copy "hotspot" name=($backupDir . "/hotspot")
+:if ([:len [/file find where name="login.html"]] > 0) do={
+    /file copy "login.html" name=($backupDir . "/login.html")
+}
 :if ([:len [/file find where name=($appRoot . "/payment-service-armv5.tar")]] > 0) do={
     /file copy ($appRoot . "/payment-service-armv5.tar") name=($backupDir . "/payment-service-armv5.tar")
 }
