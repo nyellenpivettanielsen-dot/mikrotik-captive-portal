@@ -129,6 +129,12 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil { return r.RemoteAddr }
+	return host
+}
+
 func parseAdminCIDRs(raw string) ([]*net.IPNet, error) {
 	var out []*net.IPNet
 	for _, item := range strings.Split(raw, ",") {
