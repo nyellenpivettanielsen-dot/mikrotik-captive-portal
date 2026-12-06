@@ -286,6 +286,7 @@ func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token)
 	if err != nil || !ok { return o, err }
 	found.Phone = o.Phone
+	found.CreatedAt = o.CreatedAt
 	found.Email = o.Email
 	found.PasswordCipher = o.PasswordCipher
 	found.MPTokenCipher = o.MPTokenCipher
@@ -312,9 +313,10 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 	if o.Status == "creating" {
 		if recovered, recoverErr := a.recoverCreating(r.Context(), o); recoverErr == nil { o = recovered }
 	}
-	if o.Status == "pending" || o.Status == "approved" {
+	if (o.Status == "pending" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 15*time.Second)) ||
+		(o.Status == "approved" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 5*time.Minute)) {
 		token, tokenErr := a.tokenForOrder(o)
-		if tokenErr == nil {
+		if tokenErr == nil && o.ProviderID != "" {
 			status, statusErr := a.payments.status(r.Context(), o.ProviderID, token)
 			if statusErr == nil { _ = a.applyProviderStatus(r.Context(), o, status); o, _ = a.store.get(o.PublicID) }
 		}
@@ -327,7 +329,11 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) applyProviderStatus(ctx context.Context, o order, status string) error {
-	if status == "" || status == o.Status { return nil }
+	if status == "" { return nil }
+	if status == o.Status {
+		o.LastProviderCheckAt = time.Now().UTC()
+		return a.store.put(o)
+	}
 	if o.Status == "refunded" || o.Status == "rejected" || o.Status == "expired" { return nil }
 	if o.Status == "approved" && status == "pending" { return nil }
 	o.Status = status
@@ -377,7 +383,9 @@ func (a *app) provisionOrder(ctx context.Context, o order) error {
 	current.AccessExpiresAt = acct.ExpiresAt
 	current.Provisioned = true
 	current.ProvisioningError = ""
-	return a.store.put(current)
+	if err := a.store.put(current); err != nil { return err }
+	current.ReversalApplied = false
+	return nil
 }
 
 func hasGrant(grants []paymentGrant, paymentID string) bool {
@@ -419,7 +427,9 @@ func (a *app) reverseGrant(ctx context.Context, o order) error {
 		if err := a.router.disableAndDisconnect(ctx, acct.Phone, acct.RouterOSUserID); err != nil { return err }
 		acct.Disabled = true
 	}
-	return a.store.putAccount(acct)
+	if err := a.store.putAccount(acct); err != nil { return err }
+	o.ReversalApplied = true
+	return a.store.put(o)
 }
 
 func (a *app) runWorker() {
@@ -461,6 +471,12 @@ func (a *app) reconcile(ctx context.Context) {
 		if err != nil { continue }
 		if latest.Status == "approved" && !latest.Provisioned {
 			if err := a.provisionOrder(ctx, latest); err != nil { log.Printf("provisioning retry pending for order %s", latest.PublicID) }
+		}
+		if (latest.Status == "refunded" || latest.Status == "rejected") && latest.Provisioned && !latest.ReversalApplied {
+			if err := a.reverseGrant(ctx, latest); err == nil {
+				latest.ReversalApplied = true
+				_ = a.store.put(latest)
+			}
 		}
 	}
 	for _, acct := range a.store.listAccounts() {
