@@ -9,7 +9,7 @@ Este serviço é um protótipo de API local para criar cobranças Pix Mercado Pa
 ## Configuração
 
 Variáveis:
-- `MP_ACCESS_TOKEN`: Access Token privado do Mercado Pago; nunca enviar ao browser ou Git.
+- `MP_ACCESS_TOKEN`: Access Token privado do Mercado Pago; nunca enviar ao browser ou Git.\n- `DATA_ENCRYPTION_KEY`: chave Base64 de 32 bytes para AES-256-GCM.\n- `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.\n- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado.\n- `ROUTEROS_CA_FILE`: CA confiável opcional para o certificado HTTPS do roteador.\n- `HOTSPOT_PROFILE`: perfil de usuário Hotspot existente; padrão `plano-24h`.
 - `PORTAL_ORIGIN`: obrigatório; origem exata do portal, sem barra final.
 - `PRICE_CENTS`: centavos; padrão 1500 (R$ 15,00).
 - `DATA_FILE`: caminho persistente do arquivo de pedidos; padrão `/var/lib/hotspot/orders.json`.
@@ -17,10 +17,10 @@ Variáveis:
 
 Rotas:
 - `GET /healthz`
-- `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999"}`
+- `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999","password":"senha-do-cliente"}`
 - `GET /api/v1/payments/{id}`
 
-A imagem final inclui o bundle de certificados raiz para HTTPS de saída e exige PORTAL_ORIGIN explícito. A API devolve QR Code e estado sem expor o Access Token. O ID público é aleatório e deve ser tratado como segredo de consulta. A confirmação é consultada diretamente na API Mercado Pago pelo serviço, nunca aceita do navegador.
+A imagem final inclui o bundle de certificados raiz para HTTPS de saída e exige PORTAL_ORIGIN explícito. A API devolve QR Code e estado sem expor o Access Token. A senha do cliente é cifrada em repouso e usada para criar/renovar a conta Hotspot somente após aprovação consultada no Mercado Pago. O serviço calcula vencimento absoluto, atualiza o perfil e desabilita/desconecta ao vencer. O ID público é aleatório e deve ser tratado como segredo de consulta. A confirmação é consultada diretamente na API Mercado Pago pelo serviço, nunca aceita do navegador.
 
 ## Build
 
