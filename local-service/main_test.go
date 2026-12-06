@@ -128,17 +128,17 @@ func TestRouterOSRESTUpsertAndExpiryCalls(t *testing.T) {
 }
 
 func TestCORSAllowsOnlyConfiguredOrigin(t *testing.T) {
-	a := &app{origin:"http://hotspot.test"}
+	a := &app{origin:"https://hotspot.test"}
 	h := a.cors(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	allowed := httptest.NewRequest(http.MethodOptions, "/api/v1/payments", nil)
-	allowed.Header.Set("Origin", "http://hotspot.test")
+	allowed.Header.Set("Origin", "https://hotspot.test")
 	allowed.Header.Set("Access-Control-Request-Method", "POST")
 	allowedResult := httptest.NewRecorder()
 	h.ServeHTTP(allowedResult, allowed)
 	if allowedResult.Code != http.StatusNoContent { t.Fatalf("allowed origin got %d", allowedResult.Code) }
-	if allowedResult.Header().Get("Access-Control-Allow-Origin") != "http://hotspot.test" { t.Fatal("missing CORS allow origin") }
+	if allowedResult.Header().Get("Access-Control-Allow-Origin") != "https://hotspot.test" { t.Fatal("missing CORS allow origin") }
 
 	blocked := httptest.NewRequest(http.MethodOptions, "/api/v1/payments", nil)
 	blocked.Header.Set("Origin", "https://evil.example")
