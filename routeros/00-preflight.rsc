@@ -1,6 +1,6 @@
 # E50UG Hotspot Pix — preflight somente leitura
 # Execute antes de qualquer alteração. Não imprime senhas/tokens.
-# Não envia a saída sem revisar IPs, MACs, nomes de clientes e identificadores.
+# Revise/redija IPs, MACs, números de série e dados de clientes antes de compartilhar.
 
 :put "=== SYSTEM RESOURCE (RAM/NAND/ARQUITETURA) ==="
 /system resource print
@@ -10,15 +10,32 @@
 /system device-mode print
 :put "=== PACKAGES ==="
 /system package print
-:put "=== VETH / BRIDGES / IP ADDRESSES ==="
-/interface veth print detail
+
+:put "=== ETHERNET PORTS ==="
+/interface ethernet print
+:put "=== INTERFACE LISTS AND MEMBERS ==="
+/interface list print
+/interface list member print detail
+:put "=== BRIDGES AND BRIDGE PORTS ==="
 /interface bridge print detail
+/interface bridge port print detail
+:put "=== VETH ==="
+/interface veth print detail
+:put "=== IP ADDRESSES ==="
 /ip address print detail
+:put "=== DHCP CLIENT (WAN DISCOVERY) ==="
+/ip dhcp-client print detail
+:put "=== ROUTES ==="
+/ip route print detail
+:put "=== DNS ==="
+/ip dns print
+
 :put "=== IP SERVICES (RESTRICTIONS) ==="
 /ip service print detail
 :put "=== FIREWALL FILTER/NAT ==="
 /ip firewall filter print detail
 /ip firewall nat print detail
+
 :put "=== HOTSPOT SERVERS ==="
 /ip hotspot print detail
 :put "=== HOTSPOT SERVER PROFILES ==="
@@ -29,7 +46,8 @@
 /ip hotspot user print count-only
 :put "=== ACTIVE HOTSPOT SESSIONS ==="
 /ip hotspot active print detail
-:put "=== FREE NAND FILE LIST ==="
+
+:put "=== FILES (REVIEW NAMES/SIZES; DO NOT SHARE SENSITIVE FILE CONTENT) ==="
 /file print
 :put "=== NTP CLIENT ==="
 /system ntp client print
