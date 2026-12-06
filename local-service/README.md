@@ -59,7 +59,7 @@ docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
 - O usuário REST precisa de `read,write,api,rest-api`; `write` é uma permissão ampla. Restringir por IP de origem, firewall e `www-ssl available-from`.
 - O JSON é protótipo, não banco transacional; não há limpeza/retention automatizada, cluster ou recuperação garantida após falha elétrica.
 - Estorno/chargeback não revoga automaticamente acesso já provisionado.
-- Painel administrativo para trocar conta Mercado Pago ainda não foi implementado.
+- Painel administrativo para trocar conta Mercado Pago ainda não foi implementado. Até existir, a troca exige alterar a variável MP_ACCESS_TOKEN no ambiente do container via acesso administrativo ao RouterOS e reiniciar o container; nunca editar o portal nem registrar o token no GitHub.
 - Não habilitar container/device-mode nem configurar URL do portal antes de backup, preflight e teste físico.
 
 Consulte `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
