@@ -65,7 +65,9 @@ Antes de ativar Container também é necessário verificar o procedimento de con
 - Não enviar senhas, tokens, CPFs, telefones ou exports sensíveis ao GitHub.
 - Usar credenciais de teste do Mercado Pago até concluir a homologação.
 
-O painel `/admin` permite validar e trocar Access Token. O token atual e os tokens por pedido ficam cifrados no state.json; configure `ADMIN_PASSWORD` e `ADMIN_ALLOWED_CIDRS` com IPs administrativos, nunca com a rede Hotspot de clientes.\n\n## Etapa 5 — homologação
+O painel `/admin` permite validar e trocar Access Token. O token atual e os tokens por pedido ficam cifrados no state.json; configure `ADMIN_PASSWORD` e `ADMIN_ALLOWED_CIDRS` com IPs administrativos, nunca com a rede Hotspot de clientes.
+
+## Etapa 5 — homologação
 
 Seguir integralmente `docs/ACCEPTANCE-TESTS.md`. Incluir pelo menos:
 - cadastro e autenticação CHAP;
