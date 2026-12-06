@@ -255,10 +255,25 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	token := a.payments.currentToken()
 	tokenCipher, err := a.vault.seal(token)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
+	mpAccountID := a.store.getMPAccountID()
+	if mpAccountID == 0 {
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		accountInfo, validationErr := a.payments.validateToken(ctx, token)
+		cancel()
+		if validationErr != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago credential could not be validated"})
+			return
+		}
+		mpAccountID = accountInfo.ID
+		if err := a.store.setMPAccountID(mpAccountID); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not save Mercado Pago account identity"})
+			return
+		}
+	}
 	now := time.Now().UTC()
 	intent := order{
 		PublicID:publicID, Phone:req.Phone, Email:req.Email,
-		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher,
+		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher, MPAccountID:mpAccountID,
 		Status:"creating", AmountCents:a.payments.priceCents,
 		CreatedAt:now, UpdatedAt:now,
 	}
@@ -298,6 +313,7 @@ func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	found.Email = o.Email
 	found.PasswordCipher = o.PasswordCipher
 	found.MPTokenCipher = o.MPTokenCipher
+	found.MPAccountID = o.MPAccountID
 	found.AmountCents = o.AmountCents
 	if err := a.store.put(found); err != nil { return o, err }
 	return found, nil
