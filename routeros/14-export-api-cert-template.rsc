@@ -1,7 +1,7 @@
 # EXPORTA o certificado publico para o Container e reinicia somente quando mudar.
 # Salvar este arquivo no MikroTik como hotspot-pix/refresh-api-cert.rsc.
-# Ajuste certDir se a NAND persistente estiver dentro de flash/.
-# Container deve ter name=hotspot-pix-service e mount de certDir em /certs.
+# O script detecta automaticamente o prefixo flash/ da NAND.
+# Container deve ter mount de certDir em /certs.
 # A chave privada exportada fica sem senha na NAND para o Go carregar; proteja acesso e backup.
 
 :global lastPixFingerprint
