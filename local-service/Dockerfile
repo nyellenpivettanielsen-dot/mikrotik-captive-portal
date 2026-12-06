@@ -14,5 +14,5 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETARM} \
 FROM scratch
 COPY --from=build /out/payment-service /payment-service
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-EXPOSE 8080
+EXPOSE 8443
 ENTRYPOINT ["/payment-service"]
