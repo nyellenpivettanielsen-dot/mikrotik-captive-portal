@@ -35,8 +35,8 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Confirmar se o armazenamento persistente usa prefixo flash/.
 2. Medir NAND livre antes de instalar. O diagnóstico anterior encontrou aproximadamente 104,4 MB livres.
 3. A MikroTik recomenda armazenamento externo para Container e desaconselha NAND interna. A opção NAND é exceção ao recomendado e só avança se houver margem segura.
-4. Habilitar hotspot=yes, container=yes e scheduler=yes com routeros/07 somente após backup; confirmar fisicamente dentro de 5 minutos por ciclo de energia.
-5. Instalar o pacote Container correspondente à versão RouterOS e arquitetura arm32v5.
+4. Instalar primeiro o pacote extra container-7.20.8-arm.npk, da mesma versão RouterOS e plataforma arm.
+5. Habilitar hotspot=yes, container=yes e scheduler=yes com routeros/07; seguir o prompt de confirmação física (toque breve no RESET, sem segurar para reset de fábrica).
 
 ## Etapa 2 — diretórios e portal
 
