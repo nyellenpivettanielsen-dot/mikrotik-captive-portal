@@ -286,8 +286,8 @@ func TestProviderPollingThrottleUsesMemoryForUnchangedStatuses(t *testing.T) {
 	o.Status = "approved"
 	o.AccessExpiresAt = now.Add(24*time.Hour)
 	a.markProviderChecked(o.PublicID, now)
-	if a.providerCheckDue(o, now.Add(10*time.Minute)) { t.Fatal("approved check ran before 15 minutes") }
-	if !a.providerCheckDue(o, now.Add(16*time.Minute)) { t.Fatal("approved check should be due after 15 minutes") }
+	if a.providerCheckDue(o, now.Add(30*time.Minute)) { t.Fatal("approved check ran before one hour") }
+	if !a.providerCheckDue(o, now.Add(61*time.Minute)) { t.Fatal("approved check should be due after one hour") }
 }
 
 
