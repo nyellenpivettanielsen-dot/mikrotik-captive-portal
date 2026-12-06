@@ -289,3 +289,33 @@ func TestProviderPollingThrottleUsesMemoryForUnchangedStatuses(t *testing.T) {
 	if a.providerCheckDue(o, now.Add(10*time.Minute)) { t.Fatal("approved check ran before 15 minutes") }
 	if !a.providerCheckDue(o, now.Add(16*time.Minute)) { t.Fatal("approved check should be due after 15 minutes") }
 }
+
+
+func TestStoreRotatesTokensOnlyForSameMerchantOrders(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "state.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	if err := s.setMPTokenInfo("global-old", 101); err != nil { t.Fatal(err) }
+	for _, o := range []order{
+		{PublicID:"pending-same", MPTokenCipher:"old-same", MPAccountID:101, Status:"pending"},
+		{PublicID:"approved-same", MPTokenCipher:"old-same", MPAccountID:101, Status:"approved"},
+		{PublicID:"pending-other", MPTokenCipher:"old-other", MPAccountID:202, Status:"pending"},
+		{PublicID:"refunded-same", MPTokenCipher:"old-terminal", MPAccountID:101, Status:"refunded"},
+	} {
+		if err := s.put(o); err != nil { t.Fatal(err) }
+	}
+	if err := s.setMPTokenInfo("global-new", 101); err != nil { t.Fatal(err) }
+	for id, want := range map[string]string{
+		"pending-same":"global-new",
+		"approved-same":"global-new",
+		"pending-other":"old-other",
+		"refunded-same":"old-terminal",
+	} {
+		got, err := s.get(id)
+		if err != nil { t.Fatal(err) }
+		if got.MPTokenCipher != want { t.Fatalf("%s token=%q want=%q", id, got.MPTokenCipher, want) }
+	}
+	if s.getMPTokenCipher() != "global-new" || s.getMPAccountID() != 101 {
+		t.Fatal("global merchant credential metadata was not updated")
+	}
+}
