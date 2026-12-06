@@ -13,6 +13,5 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETARM} \
 # scratch keeps the runtime image small; no shell or package manager.
 FROM scratch
 COPY --from=build /out/payment-service /payment-service
-USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/payment-service"]
