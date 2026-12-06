@@ -70,14 +70,8 @@ func main() {
 		token, err = vault.open(encrypted)
 		if err != nil { log.Fatalf("decrypt stored Mercado Pago credential: %v", err) }
 	} else {
-		// The service can start before Mercado Pago is configured.
-		// The administrator sets the first token through the protected /admin panel.
-		token = strings.TrimSpace(os.Getenv("MP_ACCESS_TOKEN"))
-		if token != "" {
-			encrypted, sealErr := vault.seal(token)
-			if sealErr != nil { log.Fatal(sealErr) }
-			if err := store.setMPTokenCipher(encrypted); err != nil { log.Fatalf("persist encrypted Mercado Pago credential: %v", err) }
-		}
+		// The service starts without Mercado Pago credentials. The first token
+		// must be entered through the protected HTTPS /admin panel.
 	}
 
 	adminPassword := os.Getenv("ADMIN_PASSWORD")
