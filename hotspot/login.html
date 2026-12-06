@@ -23,6 +23,7 @@ $(endif)
 <script>
 function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.target===id?'true':'false');});document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id===id);});}
 </script>
+<script src="pix-config.js"></script><script src="pix-checkout.js" defer></script>
 </head>
 <body>
 $(if chap-id)
@@ -33,6 +34,7 @@ $(endif)
 <div class="tabs" role="tablist" aria-label="Acesso Wi-Fi">
 <button class="tab" type="button" data-target="login-panel" aria-selected="true" onclick="showTab('login-panel')">Já tenho cadastro</button>
 <button class="tab" type="button" data-target="trial-panel" aria-selected="false" onclick="showTab('trial-panel')">Acesso grátis</button>
+<button class="tab" type="button" data-target="pix-panel" aria-selected="false" onclick="showTab('pix-panel')">Comprar acesso</button>
 </div>
 <section id="login-panel" class="panel active">
 <p class="help">Entre com seu telefone cadastrado e sua senha.</p><p class="info error">$(if error)$(error)$(endif)</p>
@@ -50,7 +52,22 @@ $(else)
 <div class="notice">Teste gratuito ainda não habilitado neste Hotspot. O administrador precisa configurar trial-uptime-limit=10m e trial-uptime-reset=1d.</div>
 $(endif)
 </section>
-<div class="notice"><strong>Pagamento Pix:</strong> a integração automática ainda não está habilitada. Não faça pagamentos por esta página até a conclusão e validação do módulo financeiro.</div>
+<section id="pix-panel" class="panel">
+<p class="help">Plano de 24 horas por <strong>R$ 15,00</strong>. Informe telefone e e-mail para gerar o Pix.</p>
+<form id="pix-form">
+<label class="field-label" for="pix-phone">Telefone / WhatsApp</label><input class="field" id="pix-phone" name="phone" type="tel" placeholder="DDD + telefone" autocomplete="tel" minlength="8" maxlength="20" required>
+<label class="field-label" for="pix-email">E-mail</label><input class="field" id="pix-email" name="email" type="email" placeholder="voce@exemplo.com" autocomplete="email" required>
+<button class="submit" id="pix-submit" type="submit" disabled>Pix ainda não configurado</button>
+</form>
+<div id="pix-result" class="notice" aria-live="polite">Módulo Pix em homologação. O botão será habilitado após configurar e validar o serviço local no roteador.</div>
+<div id="pix-qr-wrap" hidden>
+<img id="pix-qr" alt="QR Code Pix" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px">
+<label class="field-label" for="pix-copy">Pix copia e cola</label>
+<textarea class="field" id="pix-copy" rows="4" readonly></textarea>
+<button class="submit" id="pix-copy-button" type="button">Copiar código Pix</button>
+</div>
+</section>
+<div class="notice"><strong>Atenção:</strong> nesta versão experimental, a aprovação do pagamento ainda não libera automaticamente o acesso. Não faça pagamentos reais até a homologação.</div>
 <p class="foot">Portal local MikroTik • Não compartilhe sua senha.</p>
 </div></main></div>
 </body></html>
