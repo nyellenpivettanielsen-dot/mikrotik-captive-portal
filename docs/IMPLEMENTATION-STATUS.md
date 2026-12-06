@@ -25,7 +25,7 @@
 - Reversão retryable, expiração e desconexão de sessões.
 - Limpeza de QR, e-mail e senha transitória após provisionamento.
 - Escrita JSON temporária, fsync, rename e rollback em memória quando falha a persistência.
-- Preflight somente leitura ampliado.
+- Preflight somente leitura ampliado.\n- Templates RouterOS 07–10 para device-mode, VETH/NAT, CA REST e usuário REST.
 - Guia de implantação interna NAND e modelo de backup USB.
 - Testes unitários de criptografia, CPF, store, REST, CORS, ledger e allowlist.
 
