@@ -2,7 +2,7 @@
 # IMPORTANTE: 7.20 usa mounts= e /container/mounts add name=...; nao use mountlists= (7.21+).
 # Tudo fica na NAND; USB e apenas backup.
 # Nao incluir MP_ACCESS_TOKEN: configure a conta pelo painel HTTPS /admin depois de iniciar.
-# Preencha todos os placeholders localmente. ROUTEROS_PASSWORD deve ser idêntica a restPassword no template 10. Nunca commitar valores reais.
+# Preencha todos os placeholders localmente. ROUTEROS_PASSWORD deve ser idêntica a restPassword no template 10. Apague a copia editada deste script apos executar. Nunca commitar valores reais.
 
 :local appRoot "hotspot-pix"
 :if ([:len [/file find where name="flash"]] > 0) do={ :set appRoot "flash/hotspot-pix" }
