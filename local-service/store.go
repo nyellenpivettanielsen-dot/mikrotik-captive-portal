@@ -34,6 +34,7 @@ type storeData struct {
 	Orders map[string]order `json:"orders"`
 	Accounts map[string]account `json:"accounts"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
+	MPAccountID int64 `json:"mp_account_id,omitempty"`
 }
 
 type fileStore struct {
@@ -143,6 +144,55 @@ func (s *fileStore) getMPTokenCipher() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.data.MPTokenCipher
+}
+
+
+func (s *fileStore) getMPAccountID() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data.MPAccountID
+}
+
+func (s *fileStore) setMPAccountID(accountID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.data.MPAccountID
+	s.data.MPAccountID = accountID
+	if err := s.flushLocked(); err != nil {
+		s.data.MPAccountID = old
+		return err
+	}
+	return nil
+}
+
+// Rotates the current credential and, only when it is the same merchant
+// account, updates still-reconcilable orders in one durable store write.
+func (s *fileStore) setMPTokenInfo(ciphertext string, accountID int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldCipher, oldAccountID := s.data.MPTokenCipher, s.data.MPAccountID
+	changedOrders := make(map[string]string)
+	if oldAccountID != 0 && oldAccountID == accountID {
+		for id, o := range s.data.Orders {
+			if o.MPAccountID == accountID && (o.Status == "creating" || o.Status == "pending" || o.Status == "approved") {
+				changedOrders[id] = o.MPTokenCipher
+				o.MPTokenCipher = ciphertext
+				s.data.Orders[id] = o
+			}
+		}
+	}
+	s.data.MPTokenCipher = ciphertext
+	s.data.MPAccountID = accountID
+	if err := s.flushLocked(); err != nil {
+		s.data.MPTokenCipher, s.data.MPAccountID = oldCipher, oldAccountID
+		for id, old := range changedOrders {
+			o := s.data.Orders[id]
+			o.MPTokenCipher = old
+			s.data.Orders[id] = o
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *fileStore) setMPTokenCipher(ciphertext string) error {
