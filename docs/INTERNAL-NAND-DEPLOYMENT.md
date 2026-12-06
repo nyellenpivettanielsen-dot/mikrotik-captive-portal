@@ -77,7 +77,7 @@ O Container precisa:
 
 Use local-service/config.example.env. Valores reais são inseridos no WinBox, nunca no GitHub ou em conversa.
 
-- MP_ACCESS_TOKEN: token de teste na primeira inicialização; depois fica cifrado em state.json e pode ser trocado no painel.
+- Não usar Access Token Mercado Pago no envlist; configurar o primeiro token pelo painel HTTPS /admin.
 - DATA_ENCRYPTION_KEY: 32 bytes Base64 para AES-256-GCM. Backup protegido obrigatório.
 - PORTAL_ORIGIN: https:// seguido do dns-name exibido em /ip cloud print.
 - TLS_CERT_FILE=/certs/api.crt e TLS_KEY_FILE=/certs/api.key.
