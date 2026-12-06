@@ -1,57 +1,63 @@
 # Serviço local Pix — protótipo experimental
 
-Este serviço é um protótipo de API local para criar cobranças Pix Mercado Pago e consultar seu estado. Foi escrito somente com a biblioteca padrão Go para permitir compilação estática para `linux/arm/v5`, arquitetura exigida pelo EN7562CT do hEX Refresh.
+API local em Go para o E50UG: cria cobrança Pix no Mercado Pago, consulta a aprovação server-side e, após aprovação, cria/renova usuário Hotspot por REST TLS. Também mantém vencimento absoluto de 24 horas e desabilita/desconecta sessões ao vencer.
 
-## Estado e limitações
+**Ainda é experimental. Não instalar em produção nem usar Access Token real.** A imagem e o código passaram por CI, mas não foram executados no E50UG físico nem homologados com Mercado Pago.
 
-**Não instalar em produção.** Esta primeira etapa prova apenas o fluxo de criação/consulta Pix. Ainda NÃO cria usuário Hotspot, NÃO aplica vencimento de 24 horas, NÃO implementa renovação, NÃO tem painel administrativo de troca de conta e NÃO tem fluxo de cadastro/login de clientes. Não tratar status `approved` como liberação de acesso até concluir provisionamento server-side e testes de ponta a ponta.
+## Funcionalidades do protótipo
 
-## Configuração
+- Pix fixo em R$ 15,00 (1500 centavos no servidor).
+- QR Code e copia e cola retornados ao portal sem expor Access Token.
+- Consulta do pagamento diretamente à API Mercado Pago.
+- Senha do cliente cifrada em repouso com AES-256-GCM.
+- Criação de usuário Hotspot após aprovação confirmada.
+- Renovação com telefone e a mesma senha; se ainda estiver válido, soma 24h ao vencimento atual; se já venceu, inicia novo prazo de 24h.
+- Vencimento absoluto persistido e rotina de desativação/desconexão.
+- Polling de pedidos pendentes a cada 15 segundos, inclusive depois de reiniciar o serviço.
+- Usuários preexistentes no RouterOS sem registro na base local são recusados para migração administrativa.
 
-Variáveis:
-- `MP_ACCESS_TOKEN`: Access Token privado do Mercado Pago; nunca enviar ao browser ou Git.\n- `DATA_ENCRYPTION_KEY`: chave Base64 de 32 bytes para AES-256-GCM.\n- `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.\n- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado.\n- `ROUTEROS_CA_FILE`: CA confiável opcional para o certificado HTTPS do roteador.\n- `HOTSPOT_PROFILE`: perfil de usuário Hotspot existente; padrão `plano-24h`.
-- `PORTAL_ORIGIN`: obrigatório; origem exata do portal, sem barra final.
-- `PRICE_CENTS`: centavos; padrão 1500 (R$ 15,00).
-- `DATA_FILE`: caminho persistente do arquivo de pedidos; padrão `/var/lib/hotspot/orders.json`.
+## Variáveis obrigatórias
+
+- `MP_ACCESS_TOKEN`: token privado Mercado Pago; usar credenciais de teste.
+- `DATA_ENCRYPTION_KEY`: chave Base64 de 32 bytes para AES-256-GCM.
+- `PORTAL_ORIGIN`: origem exata do portal, sem barra final.
+- `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.
+- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado e restrito ao IP do container.
+- `ROUTEROS_CA_FILE`: caminho opcional para CA confiável do certificado do roteador.
+- `HOTSPOT_PROFILE`: perfil existente, padrão `plano-24h`.
+- `PRICE_CENTS`: padrão 1500.
+- `DATA_FILE`: padrão `/var/lib/hotspot/orders.json`.
 - `LISTEN_ADDR`: padrão `:8080`.
 
-Rotas:
+Gere a chave de cifragem fora do roteador com `openssl rand -base64 32`. Guarde-a junto com backup do banco, em local seguro. Sem ela, as senhas cifradas não podem ser recuperadas.
+
+## Rotas
+
 - `GET /healthz`
 - `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999","password":"senha-do-cliente"}`
 - `GET /api/v1/payments/{id}`
 
-A imagem final inclui o bundle de certificados raiz para HTTPS de saída e exige PORTAL_ORIGIN explícito. A API devolve QR Code e estado sem expor o Access Token. A senha do cliente é cifrada em repouso e usada para criar/renovar a conta Hotspot somente após aprovação consultada no Mercado Pago. O serviço calcula vencimento absoluto, atualiza o perfil e desabilita/desconecta ao vencer. O ID público é aleatório e deve ser tratado como segredo de consulta. A confirmação é consultada diretamente na API Mercado Pago pelo serviço, nunca aceita do navegador.
+O preço é definido no servidor. O status nunca é aceito do navegador. O ID público é aleatório e deve ser tratado como segredo de consulta. O portal preenche o formulário de login quando o serviço confirma que o usuário foi provisionado.
 
-## Build
+## Build e CI
 
-O CI valida testes, sintaxe, cross-build e geração de um OCI ARMv5 sem publicar imagem. O artefato é temporário (7 dias). Construir em computador de desenvolvimento, não no roteador:
+O CI executa verificação de sintaxe JS, formatação Go, testes, `go vet`, cross-build `linux/arm/v5` e construção de imagem OCI ARMv5 sem publicar em registry. O artefato CI tem retenção temporária de 7 dias.
+
+Construir em computador de desenvolvimento, nunca no roteador:
 
 ```sh
 docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
 ```
 
-O Dockerfile usa uma etapa de build no host e uma imagem final `scratch` com binário estático. Validar a arquitetura do manifesto antes de tentar importar no RouterOS.
+## Limites críticos
 
-## Armazenamento e risco de NAND
+- O E50UG usa EN7562CT e aceita apenas imagens arm32v5 no Container.
+- A MikroTik recomenda armazenamento externo e desaconselha volumes de container na NAND interna de 128 MB. Este projeto não presume USB; só avançar se o preflight comprovar espaço seguro.
+- O processo roda como root dentro do container para gravar no volume persistente. Isolar rede, revisar imagem e restringir o serviço.
+- O usuário REST precisa de `read,write,api,rest-api`; `write` é uma permissão ampla. Restringir por IP de origem, firewall e `www-ssl available-from`.
+- O JSON é protótipo, não banco transacional; não há limpeza/retention automatizada, cluster ou recuperação garantida após falha elétrica.
+- Estorno/chargeback não revoga automaticamente acesso já provisionado.
+- Painel administrativo para trocar conta Mercado Pago ainda não foi implementado.
+- Não habilitar container/device-mode nem configurar URL do portal antes de backup, preflight e teste físico.
 
-O arquivo JSON é gravado atomicamente, mas continua sujeito a corrupção por perda de energia e não é um banco transacional. O processo roda como root dentro do container nesta fase para conseguir gravar no volume persistente; isso aumenta o impacto potencial de uma falha e exige imagem mínima, rede isolada e auditoria. A escrita ocorre na criação e em mudanças de estado. A NAND interna de 128 MB não é armazenamento recomendado para containers pela MikroTik. Medir espaço livre, tamanho da imagem, memória e comportamento de escrita; não habilitar containers sem backup e plano de recuperação.
-
-## Próximos bloqueios
-
-1. Validar pacote container disponível para a versão RouterOS instalada e espaço livre real.
-2. Validar imagem arm32v5 e tamanho final.
-3. Definir rede isolada e regras de firewall; não publicar a porta 8080 na WAN.
-4. Definir autenticação, proteção contra abuso e HTTPS/origem do portal.
-5. Implementar armazenamento durável com recuperação após reboot.
-6. Integrar criação/consulta ao provisionamento Hotspot por uma identidade RouterOS de privilégio mínimo e canal TLS validado.
-7. Implementar validade absoluta de 24h, renovação idempotente e painel administrativo seguro.
-8. Homologar com credenciais de teste do Mercado Pago.
-
-## Segurança
-
-- Nunca usar `Access Token` de produção neste protótipo.
-- Não registrar corpo completo de requisições, tokens ou dados de clientes.
-- Não confiar em preço/status enviados pelo browser.
-- Não expor REST/Winbox/SSH ou a API local na interface WAN.
-- O rate limiter em memória é apenas uma proteção inicial e reinicia com o processo.
-- Configure `PORTAL_ORIGIN` para a origem exata; não usar wildcard.
+Consulte `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
