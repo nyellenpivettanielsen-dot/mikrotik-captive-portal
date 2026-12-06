@@ -179,3 +179,66 @@ func TestFileStoreRollsBackMemoryWhenAccountWriteFails(t *testing.T) {
 	if err := s.putAccount(a); err == nil { t.Fatal("expected persistence error") }
 	if _, ok := s.getAccount(a.Phone); ok { t.Fatal("failed account write remained in memory") }
 }
+
+
+func TestRecomputeExpiryUsesOnlyNonReversedPaymentGrants(t *testing.T) {
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	acct := account{Grants: []paymentGrant{
+		{PaymentID:"p1", ApprovedAt:base},
+		{PaymentID:"p2", ApprovedAt:base.Add(2*time.Hour)},
+	}}
+	expiry, last := recomputeExpiry(acct)
+	if want := base.Add(48*time.Hour); !expiry.Equal(want) || last != "p2" {
+		t.Fatalf("both grants: expiry=%s last=%s; want %s p2", expiry, last, want)
+	}
+	acct.Grants[0].Reversed = true
+	expiry, last = recomputeExpiry(acct)
+	if want := base.Add(26*time.Hour); !expiry.Equal(want) || last != "p2" {
+		t.Fatalf("after first reversal: expiry=%s last=%s; want %s p2", expiry, last, want)
+	}
+	acct.Grants[1].Reversed = true
+	expiry, last = recomputeExpiry(acct)
+	if !expiry.IsZero() || last != "" {
+		t.Fatalf("all grants reversed: expiry=%s last=%s", expiry, last)
+	}
+}
+
+func TestRecomputeExpiryPreservesLegacyEntitlement(t *testing.T) {
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	legacy := base.Add(10*time.Hour)
+	acct := account{LegacyUntil:legacy, Grants:[]paymentGrant{{PaymentID:"new", ApprovedAt:base.Add(5*time.Hour)}}}
+	expiry, last := recomputeExpiry(acct)
+	if want := legacy.Add(24*time.Hour); !expiry.Equal(want) || last != "new" {
+		t.Fatalf("expiry=%s last=%s; want %s new", expiry, last, want)
+	}
+}
+
+func TestParseAdminCIDRsRejectsWorld(t *testing.T) {
+	if _, err := parseAdminCIDRs("0.0.0.0/0"); err == nil {
+		t.Fatal("world-open admin CIDR accepted")
+	}
+	if _, err := parseAdminCIDRs("192.168.88.10/32"); err != nil {
+		t.Fatalf("valid management host CIDR rejected: %v", err)
+	}
+}
+
+func TestFileStorePersistsEncryptedMercadoPagoCredential(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "state.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	if err := s.setMPTokenCipher("ciphertext-only"); err != nil { t.Fatal(err) }
+	s2, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	if got := s2.getMPTokenCipher(); got != "ciphertext-only" {
+		t.Fatalf("stored credential cipher mismatch: %q", got)
+	}
+}
+
+func TestPublicPaymentDoesNotExposeEncryptedSecrets(t *testing.T) {
+	o := order{PublicID:"opaque", MPTokenCipher:"encrypted-merchant-token", PasswordCipher:"encrypted-password", Phone:"51999998888", Status:"pending"}
+	raw, err := json.Marshal(publicPayment(o))
+	if err != nil { t.Fatal(err) }
+	for _, forbidden := range []string{"encrypted-merchant-token", "encrypted-password", "51999998888"} {
+		if contains(string(raw), forbidden) { t.Fatalf("public payment exposed %q", forbidden) }
+	}
+}
