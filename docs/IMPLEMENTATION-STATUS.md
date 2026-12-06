@@ -23,17 +23,17 @@
 - Provisionamento após aprovação, renovação de 24h, vencimento absoluto e desconexão/desativação.
 - Bloqueio de cadastro de telefone já existente no RouterOS sem registro local.
 - CI: sintaxe JS, testes Go, vet, cross-build ARMv5 e construção OCI sem publicação.
-- Documentação de segurança, viabilidade NAND e critérios de aceitação.
+- Documentação de segurança, viabilidade NAND, critérios de aceitação e preparação pré-instalação.\n- Preflight somente leitura ampliado para portas, bridge ports, interface lists, DHCP client, rotas e DNS.\n- Polling do checkout limitado para não ficar consultando indefinidamente.\n- Store: rollback em memória quando uma gravação JSON falha.
 
 ## Pendente / não validado
 - Testes físicos no E50UG: pacote container, espaço NAND, RAM, imagem arm32v5 e desempenho.
 - Rede VETH, firewall, NAT e certificado TLS do RouterOS.
 - Credenciais de teste Mercado Pago e homologação ponta a ponta.
-- Painel administrativo seguro para trocar Access Token/conta MP.
+- Painel administrativo seguro para trocar Access Token/conta MP (especificação em `docs/ADMIN-PANEL-PLAN.md`; implementação pendente).
 - Tratamento de estorno, chargeback, pagamentos duplicados e suporte operacional.
 - Retenção/limpeza de dados, backup e restauração transacional.
 - Teste de reboot, NTP, perda de energia e recuperação de pedidos.
 - Integração definitiva da URL da API no portal (continua vazia por segurança).
 
 ## Próximo passo obrigatório
-Executar `routeros/00-preflight.rsc` no equipamento e enviar a saída redigida. Não habilitar Container nem mudar device-mode até confirmar versão, pacote, espaço NAND e plano de recuperação.
+Executar `routeros/00-preflight.rsc` no equipamento e enviar a saída redigida. Consultar também `docs/PRE-INSTALL-READINESS.md` antes de qualquer instalação. Não habilitar Container nem mudar device-mode até confirmar versão, pacote, espaço NAND e plano de recuperação.
