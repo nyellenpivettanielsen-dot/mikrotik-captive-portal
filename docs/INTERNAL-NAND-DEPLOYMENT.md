@@ -42,7 +42,7 @@ Se o prefixo persistente for flash/, todos os caminhos devem ser ajustados para 
 
 ## TLS público sem domínio comprado
 
-O RouterOS pode usar IP Cloud DDNS e ACME DNS-01 para emitir certificado Let's Encrypt para o hostname *.sn.mynetname.net. O desafio DNS-01 não depende de abrir a porta 80. O Hotspot profile associa esse hostname ao servidor e cria uma entrada DNS local. O login.html injeta $(hostname) para montar a API HTTPS local na porta 8443.
+O RouterOS pode usar IP Cloud DDNS e ACME DNS-01 para emitir certificado Let's Encrypt para o hostname *.sn.mynetname.net. O desafio DNS-01 não depende de abrir a porta 80. O Hotspot profile associa esse hostname ao servidor e cria uma entrada DNS local. O DHCP informa o captive portal aos clientes quando hostname e certificado válido estão configurados. O perfil usa https-redirect=no para evitar erros ao interceptar HTTPS externo; o login.html injeta $(hostname) para montar a API HTTPS local na porta 8443.
 
 - Script 12: ativa IP Cloud e solicita certificado público.
 - Script 13: associa hostname/certificado ao perfil Hotspot e acrescenta HTTPS aos métodos de login.
