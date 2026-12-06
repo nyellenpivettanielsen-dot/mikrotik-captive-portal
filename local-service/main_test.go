@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"encoding/base64"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"os"
-	"strings"
 	"testing"
 )
 
