@@ -30,6 +30,7 @@ type app struct {
 	limiter *rateLimiter
 	pollLimiter *rateLimiter
 	recoverLimiter *rateLimiter
+	recoverPhoneLimiter *rateLimiter
 	adminLimiter *rateLimiter
 	createMu sync.Mutex
 	billingMu sync.Mutex
@@ -95,6 +96,7 @@ func main() {
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
 		recoverLimiter: newRateLimiter(5, time.Minute),
+		recoverPhoneLimiter: newRateLimiter(5, 15*time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
 		providerChecks: make(map[string]time.Time),
 	}
@@ -350,6 +352,10 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 	phone := normalizePhone(req.Phone)
 	if len(phone) < 10 || len(phone) > 13 || len(req.Password) < 8 || len(req.Password) > 72 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"telefone ou senha inválidos"})
+		return
+	}
+	if !a.recoverPhoneLimiter.allow(phone) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas tentativas para este telefone; aguarde 15 minutos"})
 		return
 	}
 	a.billingMu.Lock()
