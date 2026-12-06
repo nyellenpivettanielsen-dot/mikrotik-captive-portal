@@ -32,6 +32,9 @@
 :if ([:len [/file find where name=$dataDir]] = 0) do={ :error ("Diretorio data nao encontrado: " . $dataDir) }
 :if ([:len [/file find where name=$certDir]] = 0) do={ :error ("Diretorio certs nao encontrado: " . $certDir) }
 :if ([:len [/file find where name=$tarFile]] = 0) do={ :error ("TAR ARMv5 nao encontrado: " . $tarFile) }
+:if ([:len [/file find where name=($certDir . "/api.crt")]] = 0) do={ :error "Certificado publico api.crt nao encontrado; execute script 14." }
+:if ([:len [/file find where name=($certDir . "/api.key")]] = 0) do={ :error "Chave TLS api.key nao encontrada; execute script 14." }
+:if ([:len [/file find where name=($certDir . "/router-ca.crt")]] = 0) do={ :error "CA REST router-ca.crt nao encontrada; execute script 09." }
 :if ([:len [/interface veth find where name="veth-pix"]] = 0) do={ :error "VETH veth-pix nao encontrada; execute template 08." }
 :if ([:len [/container find where name=$containerName]] > 0) do={ :error "Container ja existe; nao execute novamente." }
 :if ([:len [/container envs find where list=$envList]] > 0) do={ :error "Env list ja existe; revise antes de executar." }
@@ -57,7 +60,7 @@
 /container envs add list=$envList key=PRICE_CENTS value="1500"
 
 # RouterOS 7.20.8 usa mounts= e envlists=.
-/container add file=$tarFile interface=veth-pix root-dir=$rootDir mounts=($dataMount . "," . $certMount) envlists=$envList name=$containerName start-on-boot=yes
+/container add file=$tarFile interface=veth-pix root-dir=$rootDir mounts=($dataMount . "," . $certMount) envlists=$envList name=$containerName start-on-boot=yes auto-restart-interval=10s
 
 :put "Container importado. Aguarde status=stopped e depois execute /container start hotspot-pix-service."
 :put "Depois confira /container print detail e acesse https://<dns-name-ip-cloud>:8443/admin a partir do IP administrativo."
