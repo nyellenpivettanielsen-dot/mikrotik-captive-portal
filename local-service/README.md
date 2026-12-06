@@ -34,10 +34,10 @@ Gere a chave de cifragem fora do roteador com `openssl rand -base64 32`. Guarde-
 ## Rotas
 
 - `GET /healthz`
-- `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999","password":"senha-do-cliente"}`
+- `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999","cpf":"52998224725","password":"senha-do-cliente"}`
 - `GET /api/v1/payments/{id}`
 
-O preço é definido no servidor. O status nunca é aceito do navegador. O ID público é aleatório e deve ser tratado como segredo de consulta. O portal preenche o formulário de login quando o serviço confirma que o usuário foi provisionado.
+O CPF é validado e enviado ao Mercado Pago para identificação do pagador, mas não é persistido no banco local. O preço é definido no servidor. O status nunca é aceito do navegador. O ID público é aleatório e deve ser tratado como segredo de consulta. O portal preenche o formulário de login quando o serviço confirma que o usuário foi provisionado.
 
 ## Build e CI
 
