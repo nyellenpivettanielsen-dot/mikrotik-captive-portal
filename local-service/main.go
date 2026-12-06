@@ -24,6 +24,10 @@ func main() {
 	if token == "" {
 		log.Fatal("MP_ACCESS_TOKEN is required")
 	}
+	portalOrigin := strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_ORIGIN")), "/")
+	if portalOrigin == "" {
+		log.Fatal("PORTAL_ORIGIN must be set to the exact captive portal origin")
+	}
 	storePath := envOr("DATA_FILE", "/var/lib/hotspot/orders.json")
 	store, err := newFileStore(storePath)
 	if err != nil {
@@ -34,7 +38,7 @@ func main() {
 	a := &app{
 		payments: &paymentClient{token: token, http: client, priceCents: price},
 		store: store,
-		origin: strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_ORIGIN")), "/"),
+		origin: portalOrigin,
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
 	}
