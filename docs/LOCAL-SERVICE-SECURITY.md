@@ -22,6 +22,8 @@ O painel local está em `/admin`:
 
 Nunca incluir a rede inteira dos clientes na allowlist. Preferir uma porta ou sub-rede física de administração separada.
 
+Templates locais: routeros/09-rest-certificate-template.rsc cria CA/certificado para o IP interno da VETH; routeros/10-rest-user-template.rsc cria o usuário dedicado e desliga REST HTTP, WebFig e serviços FTP/Telnet/API não usados. Não executar antes de confirmar a VETH.
+
 ## REST RouterOS
 
 A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é ampla e não limita a conta somente a Hotspot. Por isso:
