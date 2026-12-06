@@ -466,3 +466,16 @@ func TestRecoverPaymentRequiresPasswordAndReturnsOnlyPublicFields(t *testing.T) 
 	if got.ID != order.PublicID || got.QRCode != order.QRCode || got.Status != "pending" { t.Fatalf("unexpected recovery response: %+v",got) }
 	if strings.Contains(rec.Body.String(),"51999998888") || strings.Contains(rec.Body.String(),"correct-horse-123") { t.Fatal("recovery response leaked account credentials") }
 }
+
+
+func TestPublicConfigDisablesPixUntilTokenConfigured(t *testing.T) {
+	a := &app{payments:&paymentClient{priceCents:1500}}
+	req := httptest.NewRequest(http.MethodGet,"https://portal.example/api/v1/config",nil)
+	rec := httptest.NewRecorder()
+	a.publicConfig(rec,req)
+	if rec.Code != http.StatusOK { t.Fatalf("status=%d",rec.Code) }
+	var got map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(),&got); err != nil { t.Fatal(err) }
+	if got["pix_enabled"] != false { t.Fatalf("pix_enabled should be false: %v",got) }
+	if got["price_cents"] != float64(1500) { t.Fatalf("price_cents=%v",got["price_cents"]) }
+}
