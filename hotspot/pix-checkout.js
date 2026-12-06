@@ -86,8 +86,8 @@
           window.setTimeout(pollStatus, 5000);
           return;
         }
-        if (payment.status === "rejected" || payment.status === "expired" || payment.status === "refunded") {
-          message("Pagamento com status: " + payment.status + ". Se necessário, solicite ajuda ao administrador.");
+        if (payment.status === "rejected" || payment.status === "expired" || payment.status === "refunded" || payment.status === "creation_failed") {
+          message(payment.status === "creation_failed" ? "Não foi possível confirmar a criação desta cobrança. Você pode tentar novamente; se houve débito, procure o administrador antes de pagar de novo." : "Pagamento com status: " + payment.status + ". Se necessário, solicite ajuda ao administrador.");
           polling = false;
           submit.disabled = false;
           return;
