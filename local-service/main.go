@@ -384,7 +384,6 @@ func (a *app) provisionOrder(ctx context.Context, o order) error {
 	current.Provisioned = true
 	current.ProvisioningError = ""
 	if err := a.store.put(current); err != nil { return err }
-	current.ReversalApplied = false
 	return nil
 }
 
@@ -473,10 +472,7 @@ func (a *app) reconcile(ctx context.Context) {
 			if err := a.provisionOrder(ctx, latest); err != nil { log.Printf("provisioning retry pending for order %s", latest.PublicID) }
 		}
 		if (latest.Status == "refunded" || latest.Status == "rejected") && latest.Provisioned && !latest.ReversalApplied {
-			if err := a.reverseGrant(ctx, latest); err == nil {
-				latest.ReversalApplied = true
-				_ = a.store.put(latest)
-			}
+			_ = a.reverseGrant(ctx, latest)
 		}
 	}
 	for _, acct := range a.store.listAccounts() {
