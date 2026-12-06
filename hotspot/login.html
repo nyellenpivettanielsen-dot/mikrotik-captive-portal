@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta http-equiv="pragma" content="no-cache"><meta http-equiv="expires" content="-1">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Wi-Fi — Acesso à internet</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+body{background:#101827;color:#fff}.wrap{width:min(100%,460px);padding:26px;background:#182438;border:1px solid #34445c;border-radius:18px}
+h1{font-size:24px!important;margin:0 0 8px}.subtitle{color:#c5d0df;text-align:center;margin-bottom:22px}
+.tabs{display:flex;gap:8px;margin-bottom:18px}.tab{flex:1;padding:11px 8px;border:1px solid #50627b;border-radius:9px;background:#22324a;color:#fff;cursor:pointer}
+.tab[aria-selected="true"]{background:#315f91;border-color:#75a8df}.panel{display:none}.panel.active{display:block}
+.field-label{display:block;color:#dbe5f1;margin:12px 0 6px}.field{width:100%;height:46px;padding:10px 13px;border:1px solid #60728b;border-radius:8px;background:#f5f7fa;color:#172033}
+.submit{width:100%;height:46px;border:0;border-radius:8px;background:#23865b;color:#fff;font-weight:700;cursor:pointer;margin-top:12px}
+.trial{display:block;text-align:center;padding:13px;background:#28466a;border-radius:8px;color:#fff;text-decoration:none;margin-top:12px}
+.notice{font-size:13px;color:#f8d89a;background:#493b22;padding:12px;border-radius:8px;line-height:1.45;margin:12px 0}
+.error{color:#ffd2d2}.foot{color:#9eacc0;font-size:12px;text-align:center;margin-top:20px}.logo{max-width:120px;height:auto}
+.help{font-size:13px;color:#c5d0df;line-height:1.5}
+</style>
+$(if chap-id)
+<script src="/md5.js"></script>
+<script>function doLogin(){document.sendin.username.value=document.login.username.value;document.sendin.password.value=hexMD5('$(chap-id)'+document.login.password.value+'$(chap-challenge)');document.sendin.submit();return false;}</script>
+$(endif)
+<script>
+function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.target===id?'true':'false');});document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id===id);});}
+</script>
+</head>
+<body>
+$(if chap-id)
+<form name="sendin" action="$(link-login-only)" method="post" style="display:none"><input type="hidden" name="username"><input type="hidden" name="password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"></form>
+$(endif)
+<div class="ie-fixMinHeight"><main class="main"><div class="wrap">
+<h1>Wi-Fi</h1><p class="subtitle">Acesso à internet</p>
+<div class="tabs" role="tablist" aria-label="Acesso Wi-Fi">
+<button class="tab" type="button" data-target="login-panel" aria-selected="true" onclick="showTab('login-panel')">Já tenho cadastro</button>
+<button class="tab" type="button" data-target="trial-panel" aria-selected="false" onclick="showTab('trial-panel')">Acesso grátis</button>
+</div>
+<section id="login-panel" class="panel active">
+<p class="help">Entre com seu telefone cadastrado e sua senha.</p><p class="info error">$(if error)$(error)$(endif)</p>
+<form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
+<input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true">
+<label class="field-label" for="username">Telefone / WhatsApp</label><input class="field" id="username" name="username" type="text" value="$(username)" placeholder="DDD + telefone" autocomplete="username" required>
+<label class="field-label" for="password">Senha</label><input class="field" id="password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required>
+<input class="submit" type="submit" value="Conectar">
+</form></section>
+<section id="trial-panel" class="panel">
+<p class="help">O teste gratuito depende de estar habilitado no perfil Hotspot. O RouterOS controla limite e reincidência por dispositivo.</p>
+$(if trial == 'yes')
+<a class="trial" href="$(link-login-only)?dst=$(link-orig-esc)&amp;username=T-$(mac-esc)">Iniciar teste gratuito de 10 minutos</a>
+$(else)
+<div class="notice">Teste gratuito ainda não habilitado neste Hotspot. O administrador precisa configurar trial-uptime-limit=10m e trial-uptime-reset=1d.</div>
+$(endif)
+</section>
+<div class="notice"><strong>Pagamento Pix:</strong> a integração automática ainda não está habilitada. Não faça pagamentos por esta página até a conclusão e validação do módulo financeiro.</div>
+<p class="foot">Portal local MikroTik • Não compartilhe sua senha.</p>
+</div></main></div>
+</body></html>
