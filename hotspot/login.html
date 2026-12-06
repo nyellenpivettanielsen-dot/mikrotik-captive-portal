@@ -40,7 +40,7 @@ $(endif)
 <p class="help">Entre com seu telefone cadastrado e sua senha.</p><p class="info error">$(if error)$(error)$(endif)</p>
 <form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
 <input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true">
-<label class="field-label" for="username">Telefone / WhatsApp</label><input class="field" id="username" name="username" type="text" value="$(username)" placeholder="DDD + telefone" autocomplete="username" required>
+<label class="field-label" for="username">Telefone / WhatsApp</label><input class="field" id="username" name="username" type="text" value="$(username)" placeholder="DDD + telefone" autocomplete="username" oninput="this.value=this.value.replace(/[^0-9]/g,'')" required>
 <label class="field-label" for="password">Senha</label><input class="field" id="password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required>
 <input class="submit" type="submit" value="Conectar">
 </form></section>
@@ -55,7 +55,7 @@ $(endif)
 <section id="pix-panel" class="panel">
 <p class="help">Plano de 24 horas por <strong>R$ 15,00</strong>. Informe telefone e e-mail para gerar o Pix.</p>
 <form id="pix-form">
-<label class="field-label" for="pix-phone">Telefone / WhatsApp</label><input class="field" id="pix-phone" name="phone" type="tel" placeholder="DDD + telefone" autocomplete="tel" minlength="8" maxlength="20" required>
+<label class="field-label" for="pix-phone">Telefone / WhatsApp</label><input class="field" id="pix-phone" name="phone" type="tel" placeholder="DDD + telefone" autocomplete="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" minlength="10" maxlength="13" required>
 <label class="field-label" for="pix-email">E-mail</label><input class="field" id="pix-email" name="email" type="email" placeholder="voce@exemplo.com" autocomplete="email" required>
 <label class="field-label" for="pix-password">Senha para acessar o Wi-Fi</label><input class="field" id="pix-password" name="password" type="password" placeholder="Crie uma senha (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" maxlength="72" required>
 <p class="help">Se já tiver uma conta, use o mesmo telefone e a mesma senha para renovar o acesso.</p>
