@@ -41,8 +41,8 @@ Executar primeiro em laboratório, com backup do roteador. Não usar pagamentos 
 - [ ] Repetir callback/polling e confirmar provisionamento idempotente (sem duplicar prazo).
 - [ ] Testar relógio atrasado, NTP indisponível e mudança de fuso.
 
-## F. Mercado Pago (bloqueado até mecanismo seguro)
-- [ ] Criar cobrança Pix em credenciais de teste.
+## F. Serviço local e Mercado Pago (protótipo, não homologado)
+- [ ] Confirmar imagem e binário linux/arm/v5 e tamanho final.\n- [ ] Confirmar que a API rejeita origem CORS diferente da origem configurada.\n- [ ] Confirmar que o portal não contém token nem credencial administrativa.\n- [ ] Confirmar que o botão Pix permanece desativado quando a URL da API estiver vazia.\n- [ ] Confirmar que o status aprovado não libera usuário enquanto provisionamento não estiver concluído.\n- [ ] Criar cobrança Pix em credenciais de teste.
 - [ ] Conferir valor e descrição no Mercado Pago.
 - [ ] Exibir QR Code e copia e cola sem expor Access Token.
 - [ ] Confirmar pagamento consultando API diretamente pelo componente confiável.
