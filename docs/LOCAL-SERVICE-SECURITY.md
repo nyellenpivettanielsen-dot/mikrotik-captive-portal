@@ -73,6 +73,6 @@ Clientes Hotspot só devem alcançar a API local pela porta encaminhada especifi
 - O worker consulta periodicamente pagamentos aprovados para detectar estorno/rejeição e revogar o acesso quando o pagamento revertido for o último que sustentou a conta; a detecção não é instantânea e requer homologação.
 - O JSON local é protótipo, não banco transacional; precisa de retenção, backup/restauração e teste de queda de energia.
 - A chave AES e o JSON precisam ser copiados juntos em backup seguro.
-- A escrita em NAND interna pode causar desgaste; não ativar sem medição e aprovação.
+- A execução e o estado ficarão na NAND interna conforme requisito, apesar de a MikroTik recomendar disco externo para volumes Container. A escrita JSON é sincronizada em disco e deve ser monitorada; não ativar sem medir espaço e aceitar o risco de desgaste.
 - Não há suporte para múltiplas instâncias do serviço.
 - Não ativar em produção até concluir os testes de aceitação e validar o E50UG real.
