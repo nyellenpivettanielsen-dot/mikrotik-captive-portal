@@ -289,6 +289,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	}
 	created.PasswordCipher = passwordCipher
 	created.MPTokenCipher = tokenCipher
+	created.MPAccountID = mpAccountID
 	if err := a.store.put(created); err != nil {
 		log.Printf("payment persistence failed for reference %s", publicID)
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
