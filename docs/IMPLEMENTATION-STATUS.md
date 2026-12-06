@@ -27,6 +27,14 @@
 - docs/ACCEPTANCE-TESTS.md: plano de testes.
 - docs/ARCHITECTURE-DECISION.md: decisão sobre o bloqueio de backend/pagamentos.
 
+## Protótipo de serviço local adicionado nesta branch
+- local-service/: API Go experimental compilável para linux/arm/v5.
+- Criação de cobrança Pix de R$ 15,00 via Mercado Pago e consulta direta do status pelo serviço.
+- Resposta pública inclui QR Code/copia e cola, sem expor Access Token.
+- CORS por origem exata, limite básico por IP, armazenamento JSON local atômico.
+- Dockerfile multi-stage com imagem final scratch.
+- Ainda sem integração Hotspot/provisionamento, validade de 24h, renovação ou painel de troca de token; não instalar em produção.
+
 ## Não implementado / não validado
 - Criação de cobrança Pix iniciada pelo cliente no portal.
 - Exibição dinâmica do QR Code e Pix copia e cola.
