@@ -1,6 +1,6 @@
 # Segurança do serviço local
 
-Este serviço roda no próprio E50UG. Não há backend externo. O state.json, root-dir e certificados ficam na NAND interna por requisito; USB é somente backup. A decisão contraria a recomendação MikroTik de usar disco externo para volumes Container, então a margem NAND precisa ser medida.
+Este serviço roda no próprio E50UG. Não há backend externo. O state.json, root-dir e certificados ficam na NAND interna por requisito; USB é somente backup. A decisão contraria a recomendação MikroTik de usar disco externo para volumes Container, então a margem NAND precisa ser medida. O RouterOS pode manter gravações em cache por até cerca de 40 segundos; perda abrupta de energia nesse intervalo pode corromper o state.json ou certificados.
 
 ## Segredos
 
