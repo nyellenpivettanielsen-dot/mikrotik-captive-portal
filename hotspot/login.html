@@ -18,7 +18,7 @@ h1{font-size:24px!important;margin:0 0 8px}.subtitle{color:#c5d0df;text-align:ce
 </style>
 $(if chap-id)
 <script src="/md5.js"></script>
-<script>function doLogin(){document.sendin.username.value=document.login.username.value;document.sendin.password.value=hexMD5('$(chap-id)'+document.login.password.value+'$(chap-challenge)');document.sendin.submit();return false;}</script>
+<script>function doLogin(){document.login.username.value=document.login.username.value.replace(/[^0-9]/g,'');document.sendin.username.value=document.login.username.value;document.sendin.password.value=hexMD5('$(chap-id)'+document.login.password.value+'$(chap-challenge)');document.sendin.submit();return false;}</script>
 $(endif)
 <script>
 function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.target===id?'true':'false');});document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id===id);});}
