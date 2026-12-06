@@ -3,7 +3,7 @@
 # O DNS name IP Cloud cria uma entrada DNS estatica local para o Hotspot.
 # Confirme o nome do perfil e o certificado antes de executar.
 
-:local hsProfile "hsprof1"
+:local hsProfile "default"
 :local certName "hotspot-pix-public"
 :local dnsName [/ip cloud get dns-name]
 :local pids [/ip hotspot profile find where name=$hsProfile]
