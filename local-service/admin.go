@@ -25,6 +25,10 @@ func (a *app) adminPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) adminStatus(w http.ResponseWriter, r *http.Request) {
+	if a.payments.currentToken() == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"configured":false, "price_cents":a.payments.priceCents})
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	account, err := a.payments.validateToken(ctx, a.payments.currentToken())
