@@ -35,7 +35,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 ## E. Pix e provisionamento
 - [ ] Usar somente credenciais de teste Mercado Pago.
 - [ ] Confirmar valor R$ 15,00 e expiração da cobrança.
-- [ ] Conferir QR Code e copia e cola.
+- [ ] Conferir QR Code e copia e cola.\n- [ ] Validar CPF no servidor e confirmar que não é persistido no banco local.\n- [ ] Confirmar que a cobrança Pix expira após 30 minutos.
 - [ ] Confirmar Access Token ausente do browser, portal e Git.
 - [ ] Confirmar que origem CORS diferente é rejeitada.
 - [ ] Confirmar que status é consultado no Mercado Pago, não aceito do browser.
