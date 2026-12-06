@@ -1,8 +1,8 @@
 # Configura Trial no perfil Hotspot existente, preservando os métodos de login atuais.
-# Antes de executar, substitua hsprof1 pelo nome confirmado em /ip hotspot profile print.
+# Antes de executar, substitua default pelo nome confirmado em /ip hotspot profile print.
 # Acrescenta somente o método trial ao login-by atual; preserva os demais métodos.
 
-:local hsProfile "hsprof1"
+:local hsProfile "default"
 :local pids [/ip hotspot profile find where name=$hsProfile]
 :if ([:len $pids] = 0) do={ :error ("Perfil Hotspot nao encontrado: " . $hsProfile) }
 :local pid [:pick $pids 0]
