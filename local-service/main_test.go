@@ -242,3 +242,34 @@ func TestPublicPaymentDoesNotExposeEncryptedSecrets(t *testing.T) {
 		if contains(string(raw), forbidden) { t.Fatalf("public payment exposed %q", forbidden) }
 	}
 }
+
+
+func TestFileStorePrunesProvisionedPaymentPresentationData(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "state.json")
+	s, err := newFileStore(path)
+	if err != nil { t.Fatal(err) }
+	now := time.Now().UTC()
+	o := order{
+		PublicID:"paid-order", Phone:"51999998888", Email:"client@example.com",
+		PasswordCipher:"encrypted-password", MPTokenCipher:"encrypted-token",
+		Status:"approved", Provisioned:true, QRCode:"pix-code", QRCodeBase64:"base64",
+		TicketURL:"https://ticket.invalid", AccessExpiresAt:now.Add(24*time.Hour),
+		CreatedAt:now, UpdatedAt:now,
+	}
+	if err := s.put(o); err != nil { t.Fatal(err) }
+	if err := s.pruneSensitive(now.Add(time.Minute)); err != nil { t.Fatal(err) }
+	got, err := s.get(o.PublicID)
+	if err != nil { t.Fatal(err) }
+	if got.QRCode != "" || got.QRCodeBase64 != "" || got.TicketURL != "" || got.Email != "" || got.PasswordCipher != "" {
+		t.Fatalf("transient payment data was not pruned: %+v", got)
+	}
+	if got.MPTokenCipher == "" || got.Phone == "" {
+		t.Fatal("reconciliation data was pruned too early")
+	}
+	if err := s.pruneSensitive(now.Add(181*24*time.Hour)); err != nil { t.Fatal(err) }
+	got, err = s.get(o.PublicID)
+	if err != nil { t.Fatal(err) }
+	if got.MPTokenCipher != "" || got.Phone != "" {
+		t.Fatal("old payment credential or phone was retained beyond reconciliation window")
+	}
+}
