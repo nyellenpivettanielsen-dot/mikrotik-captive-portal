@@ -29,6 +29,7 @@
 
 # Copia recursivamente o estado JSON e os certificados/chaves.
 # A pasta certs contém a chave privada TLS: proteja fisicamente o USB.
+/file copy ($appRoot . "/rootfs") name=($backupDir . "/rootfs")
 /file copy ($appRoot . "/data") name=($backupDir . "/data")
 /file copy ($appRoot . "/certs") name=($backupDir . "/certs")
 /file copy ($appRoot . "/portal") name=($backupDir . "/portal")
