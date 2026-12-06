@@ -4,7 +4,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
 	"io"
@@ -38,7 +37,3 @@ func (v *passwordVault) open(encoded string) (string,error) {
 	return string(plain),nil
 }
 
-func sameSecret(a,b string) bool {
-	if len(a)!=len(b) { return false }
-	return subtle.ConstantTimeCompare([]byte(a),[]byte(b))==1
-}
