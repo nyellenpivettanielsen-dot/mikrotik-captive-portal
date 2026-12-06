@@ -1,4 +1,5 @@
-# Liga o certificado publico ao perfil Hotspot existente.\n# https-redirect=no evita erros de certificado ao cliente abrir sites HTTPS externos; o DHCP captive-portal option usa o hostname/certificado valido.
+# Liga o certificado publico ao perfil Hotspot existente.
+# https-redirect=no evita erros de certificado ao cliente abrir sites HTTPS externos; o DHCP captive-portal option usa o hostname/certificado valido.
 # O DNS name IP Cloud cria uma entrada DNS estatica local para o Hotspot.
 # Confirme o nome do perfil e o certificado antes de executar.
 
