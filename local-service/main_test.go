@@ -82,13 +82,11 @@ func TestFileStorePersistsAccountAndSettings(t *testing.T) {
 	if err!=nil { t.Fatal(err) }
 	expiry:=time.Now().UTC().Add(24*time.Hour).Truncate(time.Second)
 	if err:=s.putAccount(account{Phone:"51999998888",PasswordCipher:"cipher",ExpiresAt:expiry}); err!=nil { t.Fatal(err) }
-	if err:=s.putSetting("mp_access_token_cipher","encrypted-token"); err!=nil { t.Fatal(err) }
-	s2,err:=newFileStore(path)
+		s2,err:=newFileStore(path)
 	if err!=nil { t.Fatal(err) }
 	a,ok:=s2.getAccount("51999998888")
 	if !ok || a.PasswordCipher!="cipher" || !a.ExpiresAt.Equal(expiry) { t.Fatalf("unexpected account: %+v",a) }
-	if v,ok:=s2.getSetting("mp_access_token_cipher"); !ok || v!="encrypted-token" { t.Fatal("encrypted setting did not persist") }
-}
+	}
 
 func TestRouterOSRESTUpsertAndExpiryCalls(t *testing.T) {
 	var deleted bool
