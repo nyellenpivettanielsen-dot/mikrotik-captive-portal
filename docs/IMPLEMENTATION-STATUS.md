@@ -37,7 +37,7 @@ O CI executa sintaxe JavaScript, gofmt, testes Go com race detector, go vet, cro
 ## Ainda depende do equipamento e de credenciais reais
 
 - Confirmar pacote Container exato para RouterOS instalado.
-- O device-mode anterior era home; habilitar hotspot=yes e container=yes e confirmar fisicamente em até 5 minutos.
+- O device-mode anterior era home; habilitar hotspot=yes, container=yes e scheduler=yes e confirmar fisicamente em até 5 minutos.
 - Confirmar diretório NAND persistente e espaço depois da extração.
 - Definir WAN/LAN, VETH, NAT, firewall e endereços sem conflito.
 - Emitir certificado público IP Cloud/ACME e validar exportação automática para o Container.
