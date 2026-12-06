@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,6 +38,20 @@ type mpCreateResponse struct {
 }
 
 type mpStatusResponse struct { Status string `json:"status"` }
+
+type mpSearchResponse struct {
+	Results []struct {
+		ID int64 `json:"id"`
+		Status string `json:"status"`
+		PointOfInteraction struct {
+			TransactionData struct {
+				QRCode string `json:"qr_code"`
+				QRCodeBase64 string `json:"qr_code_base64"`
+				TicketURL string `json:"ticket_url"`
+			} `json:"transaction_data"`
+		} `json:"point_of_interaction"`
+	} `json:"results"`
+}
 
 type mpAccountResponse struct {
 	ID int64 `json:"id"`
@@ -153,6 +168,40 @@ func (p *paymentClient) status(ctx context.Context, providerID, token string) (s
 	var result mpStatusResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&result); err != nil { return "", err }
 	return normalizeStatus(result.Status), nil
+}
+
+
+func (p *paymentClient) findByExternalReference(ctx context.Context, reference, token string) (order, bool, error) {
+	if token == "" { return order{}, false, fmt.Errorf("payment credential unavailable") }
+	endpoint := mpBaseURL + "/v1/payments/search?external_reference=" + url.QueryEscape(reference)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil { return order{}, false, err }
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := p.http.Do(req)
+	if err != nil { return order{}, false, err }
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return order{}, false, fmt.Errorf("Mercado Pago search returned HTTP %d", resp.StatusCode)
+	}
+	var result mpSearchResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1024*1024)).Decode(&result); err != nil { return order{}, false, err }
+	for _, item := range result.Results {
+		if item.ID == 0 { continue }
+		now := time.Now().UTC()
+		o := order{
+			PublicID: reference,
+			ProviderID: strconv.FormatInt(item.ID, 10),
+			Status: normalizeStatus(item.Status),
+			QRCode: item.PointOfInteraction.TransactionData.QRCode,
+			QRCodeBase64: item.PointOfInteraction.TransactionData.QRCodeBase64,
+			TicketURL: item.PointOfInteraction.TransactionData.TicketURL,
+			CreatedAt: now,
+			UpdatedAt: now,
+		}
+		if o.Status == "approved" { o.ApprovedAt = now }
+		return o, true, nil
+	}
+	return order{}, false, nil
 }
 
 func (p *paymentClient) validateToken(ctx context.Context, token string) (mpAccountResponse, error) {
