@@ -1,9 +1,8 @@
-# Walled Garden: hosts Mercado Pago solicitados.
-# Tráfego originado no roteador não depende do Walled Garden do Hotspot.
-# O Trial concede acesso normal durante 10 minutos; regras abaixo são contingência.
+# NAO liberar dominios Mercado Pago no Walled Garden.
+# A chamada ao Mercado Pago é feita pelo Container no próprio MikroTik, não pelo cliente.
+# O único destino que clientes não autenticados precisam acessar é a API local :8443,
+# liberada de forma restrita pelo template routeros/08-container-network-template.rsc.
+# Não adicione *.mercadopago.com.br ao Walled Garden: isso daria navegação externa antes do login.
 
-:if ([:len [/ip hotspot walled-garden find where dst-host="mercadopago.com"]] = 0) do={ /ip hotspot walled-garden add dst-host="mercadopago.com" action=allow comment="Hotspot Pix - MP apex" }
-:if ([:len [/ip hotspot walled-garden find where dst-host="*.mercadopago.com"]] = 0) do={ /ip hotspot walled-garden add dst-host="*.mercadopago.com" action=allow comment="Hotspot Pix - MP subdomains" }
-:if ([:len [/ip hotspot walled-garden find where dst-host="mercadopago.com.br"]] = 0) do={ /ip hotspot walled-garden add dst-host="mercadopago.com.br" action=allow comment="Hotspot Pix - MP BR apex" }
-:if ([:len [/ip hotspot walled-garden find where dst-host="*.mercadopago.com.br"]] = 0) do={ /ip hotspot walled-garden add dst-host="*.mercadopago.com.br" action=allow comment="Hotspot Pix - MP BR subdomains" }
-:put "Regras Walled Garden adicionadas. Revise necessidade e escopo antes de produção."
+:put "Nenhuma regra Mercado Pago necessária no Walled Garden."
+:put "A API local é liberada pelo template 08 apenas no IP LAN do MikroTik e TCP/8443."
