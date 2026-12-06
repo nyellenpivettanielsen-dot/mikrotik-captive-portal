@@ -56,8 +56,17 @@ func (s *fileStore) put(o order) error {
 	defer s.mu.Unlock()
 	o.UpdatedAt=time.Now().UTC()
 	if old,ok:=s.data.Orders[o.PublicID]; ok { o.CreatedAt=old.CreatedAt } else if o.CreatedAt.IsZero() { o.CreatedAt=time.Now().UTC() }
-	s.data.Orders[o.PublicID]=o
-	return s.flush()
+	old, hadOld := s.data.Orders[o.PublicID]
+	s.data.Orders[o.PublicID] = o
+	if err := s.flush(); err != nil {
+		if hadOld {
+			s.data.Orders[o.PublicID] = old
+		} else {
+			delete(s.data.Orders, o.PublicID)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *fileStore) get(id string) (order,error) {
@@ -74,8 +83,17 @@ func (s *fileStore) putAccount(a account) error {
 	now:=time.Now().UTC()
 	if old,ok:=s.data.Accounts[a.Phone]; ok { a.CreatedAt=old.CreatedAt } else if a.CreatedAt.IsZero() { a.CreatedAt=now }
 	a.UpdatedAt=now
-	s.data.Accounts[a.Phone]=a
-	return s.flush()
+	old, hadOld := s.data.Accounts[a.Phone]
+	s.data.Accounts[a.Phone] = a
+	if err := s.flush(); err != nil {
+		if hadOld {
+			s.data.Accounts[a.Phone] = old
+		} else {
+			delete(s.data.Accounts, a.Phone)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *fileStore) getAccount(phone string) (account,bool) {
