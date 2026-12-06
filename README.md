@@ -22,7 +22,7 @@ O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, p
 
 O painel `/admin` valida a nova credencial no Mercado Pago, cifra o token com AES-256-GCM e grava no armazenamento local. Cada cobrança mantém sua credencial cifrada para permitir a reconciliação de pagamentos antigos depois de uma troca de conta.
 
-O checkout continua desativado por padrão até configurar e validar domínio/certificados HTTPS, VETH, firewall, CORS e rede real.
+O checkout continua desativado por padrão até emitir o certificado IP Cloud/ACME, exportá-lo para o Container e validar VETH, firewall, CORS e rede real.
 
 ## Limite físico importante
 
@@ -44,7 +44,7 @@ O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik 
 2. Criar backup binário criptografado e testar cópia no USB.
 3. Executar somente `routeros/00-preflight.rsc`.
 4. Conferir portas, bridge, DHCP, rotas, DNS, disco, device-mode e arquivos existentes.
-5. O device-mode anterior era home, que bloqueia Hotspot e Container; ativar hotspot=yes e container=yes somente depois do backup e da revisão.
+5. O device-mode anterior era home, que bloqueia Hotspot e Container; ativar hotspot=yes, container=yes e scheduler=yes somente depois do backup e da revisão.
 6. Não alterar firewall até revisar a saída real.
 
 Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI bem-sucedido não equivale a teste no E50UG físico.
@@ -56,6 +56,10 @@ Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI be
 - routeros/09-rest-certificate-template.rsc: CA interna para REST RouterOS.
 - routeros/10-rest-user-template.rsc: usuário REST dedicado, HTTPS-only e serviços legados desligados.
 - routeros/11-time-sync-template.rsc: NTP e fuso de São Paulo.
+- routeros/12-public-acme-certificate-template.rsc: certificado público pelo IP Cloud/ACME.
+- routeros/13-hotspot-https-profile-template.rsc: ativa HTTPS no Hotspot.
+- routeros/14-export-api-cert-template.rsc: exporta certificado renovado para o Container.
+- routeros/15-schedule-cert-refresh-template.rsc: atualização diária do certificado da API.
 
 ## Links
 
