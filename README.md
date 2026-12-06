@@ -19,7 +19,7 @@ Projeto de portal cativo com pagamento Pix Mercado Pago e serviço local experim
 
 O repositório contém um protótipo Go que cria cobrança Pix, consulta a aprovação no Mercado Pago e, após aprovação validada pelo servidor, provisiona o usuário Hotspot por REST HTTPS. Também cifra a senha em repouso e mantém vencimento absoluto de 24 horas, com rotina de desativação e desconexão.
 
-O portal possui uma área Pix com formulário, QR Code, copia e cola e polling. **Ela permanece desativada por padrão** até configurar e validar a URL local, a rede VETH, firewall, CORS e certificados.
+O portal possui uma área Pix com formulário, QR Code, copia e cola e polling. **Ela permanece desativada por padrão** até configurar e validar HTTPS confiável no Hotspot e na API local, rede VETH, firewall, CORS e certificados.
 
 **Não instalar em produção nem usar Access Token real.** O protótipo não foi homologado no E50UG físico. Painel administrativo para trocar conta Mercado Pago, tratamento de estorno/chargeback, retenção e backup transacional ainda estão pendentes.
 
