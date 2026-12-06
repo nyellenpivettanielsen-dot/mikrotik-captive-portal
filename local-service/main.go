@@ -16,6 +16,7 @@ type app struct {
 	store    *fileStore
 	origin   string
 	limiter  *rateLimiter
+	pollLimiter *rateLimiter
 }
 
 func main() {
@@ -35,6 +36,7 @@ func main() {
 		store: store,
 		origin: strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_ORIGIN")), "/"),
 		limiter: newRateLimiter(10, time.Minute),
+		pollLimiter: newRateLimiter(30, time.Minute),
 	}
 	addr := envOr("LISTEN_ADDR", ":8080")
 	mux := http.NewServeMux()
@@ -119,6 +121,11 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if ip == "" { ip = r.RemoteAddr }
+	if !a.pollLimiter.allow(ip) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"rate limit exceeded"}); return
+	}
 	id := r.PathValue("id")
 	order, err := a.store.get(id)
 	if err != nil {
