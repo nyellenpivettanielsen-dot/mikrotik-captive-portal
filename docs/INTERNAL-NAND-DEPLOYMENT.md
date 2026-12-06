@@ -79,7 +79,7 @@ O modelo completo está em `local-service/config.example.env`. Valores reais sã
 2. Fazer backup binário criptografado e cópia do estado atual.
 3. Confirmar o diretório NAND persistente e medir espaço livre.
 4. Obter o pacote Container exatamente compatível com RouterOS instalado.
-5. O preflight anterior mostrou device-mode=home, que desabilita Hotspot e Container. Depois do backup, habilitar somente hotspot=yes e container=yes em uma única alteração, usando routeros/07-enable-required-device-mode.rsc.
+5. O preflight anterior mostrou device-mode=home, que desabilita Hotspot e Container. Depois do backup, habilitar somente hotspot=yes, container=yes e scheduler=yes em uma única alteração, usando routeros/07-enable-required-device-mode.rsc.
 6. Confirmar fisicamente dentro de 5 minutos desligando e religando a alimentação; reboot normal cancela a alteração. Depois conferir /system device-mode print.
 7. Instalar o pacote Container exatamente compatível e importar o arquivo OCI/TAR ARMv5, extrair para root-dir interno e medir o espaço após extração.
 7. Criar VETH/bridge isolada, mounts e variáveis protegidas.
@@ -105,7 +105,7 @@ O nome do disco USB e o prefixo persistente devem ser confirmados no aparelho an
 
 - espaço real depois de instalar o pacote Container e extrair a imagem;
 - compatibilidade exata do pacote Container com RouterOS 7.20.8;
-- ativação de hotspot=yes e container=yes no device-mode home, com confirmação física;
+- ativação de hotspot=yes, container=yes e scheduler=yes no device-mode home, com confirmação física;
 - prefixo persistente da NAND;
 - IPs de WAN/LAN/VETH e firewall sem conflito;
 - certificado válido e domínio que os clientes consigam resolver;
