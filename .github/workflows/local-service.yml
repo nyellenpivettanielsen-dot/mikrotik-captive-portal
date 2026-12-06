@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - "local-service/**"
+      - "hotspot/login.html"
+      - "hotspot/pix-*.js"
       - ".github/workflows/local-service.yml"
 
 permissions:
@@ -33,7 +35,7 @@ jobs:
           test -f ../hotspot/pix-config.js
           node --check ../hotspot/pix-checkout.js
           node --check ../hotspot/pix-config.js
-          node -e 'const fs=require("fs"); const h=fs.readFileSync("admin.html","utf8"); const s=[...h.matchAll(/<script[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(x=>x.trim()); if(!s.length) throw new Error("admin inline script missing"); for(const x of s) new Function(x);'
+          node -e 'const fs=require("fs"); const h=fs.readFileSync("admin.html","utf8"); const s=[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim()); if(!s.length) throw new Error("admin inline script missing"); for(const x of s) new Function(x);'
       - name: Format Go source
         run: gofmt -w .
       - name: Unit tests
