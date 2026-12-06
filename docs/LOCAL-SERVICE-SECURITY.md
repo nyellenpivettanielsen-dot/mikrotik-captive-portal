@@ -17,7 +17,7 @@ Este guia descreve os parâmetros do protótipo. Não executar os comandos de at
 
 Segredos não podem ir em HTML, JavaScript, GitHub, URL, logs ou export público. Variáveis do container ficam visíveis a administradores do roteador; proteger Winbox e acesso administrativo.
 
-## Conta REST dedicada
+## Troca de conta Mercado Pago\n\nO painel administrativo ainda não foi implementado. Enquanto isso, trocar de conta exige atualizar MP_ACCESS_TOKEN no ambiente do container pelo acesso administrativo ao RouterOS e reiniciar o container. Não inserir o token em arquivos do portal, no GitHub ou em chats.\n\n## Conta REST dedicada
 
 A API REST autentica como um usuário RouterOS e aplica as políticas desse usuário. Para criar/alterar usuários Hotspot, o protótipo precisa de `read,write,api,rest-api`. A política `write` é ampla e não limita a conta somente ao menu Hotspot. Por isso:
 - usar usuário exclusivo do serviço, sem grupo `full`;
