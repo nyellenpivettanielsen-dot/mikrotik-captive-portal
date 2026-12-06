@@ -12,7 +12,7 @@ Variáveis:
 - `MP_ACCESS_TOKEN`: Access Token privado do Mercado Pago; nunca enviar ao browser ou Git.
 - `PORTAL_ORIGIN`: origem exata do portal, sem barra final.
 - `PRICE_CENTS`: centavos; padrão 1500 (R$ 15,00).
-- `DATA_FILE`: caminho persistente do arquivo de pedidos; padrão `/data/orders.json`.
+- `DATA_FILE`: caminho persistente do arquivo de pedidos; padrão `/var/lib/hotspot/orders.json`.
 - `LISTEN_ADDR`: padrão `:8080`.
 
 Rotas:
@@ -34,7 +34,7 @@ O Dockerfile usa uma etapa de build no host e uma imagem final `scratch` com bin
 
 ## Armazenamento e risco de NAND
 
-O arquivo JSON é gravado atomicamente, mas continua sujeito a corrupção por perda de energia e não é um banco transacional. A escrita ocorre na criação e em mudanças de estado. A NAND interna de 128 MB não é armazenamento recomendado para containers pela MikroTik. Medir espaço livre, tamanho da imagem, memória e comportamento de escrita; não habilitar containers sem backup e plano de recuperação.
+O arquivo JSON é gravado atomicamente, mas continua sujeito a corrupção por perda de energia e não é um banco transacional. O processo roda como root dentro do container nesta fase para conseguir gravar no volume persistente; isso aumenta o impacto potencial de uma falha e exige imagem mínima, rede isolada e auditoria. A escrita ocorre na criação e em mudanças de estado. A NAND interna de 128 MB não é armazenamento recomendado para containers pela MikroTik. Medir espaço livre, tamanho da imagem, memória e comportamento de escrita; não habilitar containers sem backup e plano de recuperação.
 
 ## Próximos bloqueios
 
