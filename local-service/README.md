@@ -10,7 +10,7 @@ Este serviço é um protótipo de API local para criar cobranças Pix Mercado Pa
 
 Variáveis:
 - `MP_ACCESS_TOKEN`: Access Token privado do Mercado Pago; nunca enviar ao browser ou Git.
-- `PORTAL_ORIGIN`: origem exata do portal, sem barra final.
+- `PORTAL_ORIGIN`: obrigatório; origem exata do portal, sem barra final.
 - `PRICE_CENTS`: centavos; padrão 1500 (R$ 15,00).
 - `DATA_FILE`: caminho persistente do arquivo de pedidos; padrão `/var/lib/hotspot/orders.json`.
 - `LISTEN_ADDR`: padrão `:8080`.
@@ -20,7 +20,7 @@ Rotas:
 - `POST /api/v1/payments` com JSON `{"email":"cliente@example.com","phone":"+5551999999999"}`
 - `GET /api/v1/payments/{id}`
 
-A API devolve QR Code e estado sem expor o Access Token. O ID público é aleatório e deve ser tratado como segredo de consulta. A confirmação é consultada diretamente na API Mercado Pago pelo serviço, nunca aceita do navegador.
+A imagem final inclui o bundle de certificados raiz para HTTPS de saída e exige PORTAL_ORIGIN explícito. A API devolve QR Code e estado sem expor o Access Token. O ID público é aleatório e deve ser tratado como segredo de consulta. A confirmação é consultada diretamente na API Mercado Pago pelo serviço, nunca aceita do navegador.
 
 ## Build
 
