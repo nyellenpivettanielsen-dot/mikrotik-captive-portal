@@ -446,7 +446,7 @@ func TestRecoverPaymentRequiresPasswordAndReturnsOnlyPublicFields(t *testing.T) 
 		QRCodeBase64:"cXJjb2Rl", CreatedAt:time.Now().UTC(),
 	}
 	if err := store.put(order); err != nil { t.Fatal(err) }
-	a := &app{vault:vault, store:store, recoverLimiter:newRateLimiter(5,time.Minute), providerChecks:make(map[string]time.Time)}
+	a := &app{vault:vault, store:store, recoverLimiter:newRateLimiter(5,time.Minute), recoverPhoneLimiter:newRateLimiter(5,15*time.Minute), providerChecks:make(map[string]time.Time)}
 	body, _ := json.Marshal(recoverPaymentRequest{Phone:"51999998888",Password:"wrong-password"})
 	req := httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/payments/recover",bytes.NewReader(body))
 	req.RemoteAddr = "192.0.2.10:12345"
