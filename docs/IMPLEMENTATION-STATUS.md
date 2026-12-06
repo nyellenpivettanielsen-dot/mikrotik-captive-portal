@@ -1,29 +1,47 @@
 # Estado de implementação
 
-## Definido
-- E50UG / RouterOS v7.
-- Somente NAND interna; sem USB, container, VPS ou banco externo.
-- R$ 15,00 / 24 horas.
+## Requisitos confirmados
+- MikroTik E50UG / RouterOS v7.
+- Somente NAND interna, sem USB, container, VPS ou banco externo.
+- Plano de R$ 15,00 por 24 horas corridas.
 - Até 3 sessões simultâneas por usuário.
-- Sem limite de banda imposto pelo perfil.
-- Trial pretendido de 10 minutos com reset de 1 dia.
-- Mercado Pago com troca de conta no painel administrativo (requisito pendente de implementação segura).
+- Sem limite de banda configurado pelo projeto.
+- Trial pretendido de 10 minutos, com reset em 1 dia.
+- Cadastro por telefone e senha.
+- Renovação sem criar nova identidade de cliente.
+- Painel administrativo com troca simples de conta Mercado Pago.
 - GitHub para versionamento; operação do Hotspot independente do GitHub.
 
-## Criado nesta branch
-- `routeros/00-preflight.rsc`: diagnóstico somente leitura.
-- `routeros/01-hotspot-profile.rsc`: perfil idempotente de três sessões.
-- `config/config.example.rsc`: parâmetros ilustrativos, sem segredo.
-- `docs/FEASIBILITY.md`: limitações e requisitos de segurança.
+## Implementado no repositório (não significa validado no roteador)
+- hotspot/login.html: portal em português, autenticação CHAP e aba de Trial condicional.
+- hotspot/css/style.css: folha de estilos baseada no template Uvatis.
+- hotspot/md5.js: suporte CHAP do template de origem.
+- routeros/00-preflight.rsc: diagnóstico somente leitura.
+- routeros/01-hotspot-profile.rsc: perfil idempotente com 3 sessões, timeout de sessão de 1 dia e sem rate-limit.
+- routeros/02-trial-profile.rsc: define limite Trial no perfil Hotspot existente; requer ajustar o nome do perfil e habilitar trial preservando os métodos atuais.
+- routeros/03-walled-garden-mercadopago.rsc: regras opcionais e amplas; revisar e só usar se forem necessárias.
+- routeros/04-admin-security-template.rsc: procedimento comentado para trocar o administrador com segurança.
+- docs/DEPLOYMENT.md: implantação controlada e rollback.
+- docs/FEASIBILITY.md: limites técnicos.
+- docs/REQUIREMENTS-MATRIX.md: matriz de requisitos.
+- docs/ACCEPTANCE-TESTS.md: plano de testes.
+- docs/ARCHITECTURE-DECISION.md: decisão sobre o bloqueio de backend/pagamentos.
 
-## Ainda não implementado
-- Tela final do portal integrada ao template Uvatis.
-- Trial ligado ao evento “solicitar Pix”.
-- Criação e consulta automática de Pix em fluxo de cliente.
-- Armazenamento seguro do Access Token e troca de conta MP.
-- Provisionamento automático após confirmação.
-- Expiração por timestamp absoluto e renovação transacional.
-- Testes no E50UG real.
+## Não implementado / não validado
+- Criação de cobrança Pix iniciada pelo cliente no portal.
+- Exibição dinâmica do QR Code e Pix copia e cola.
+- Polling seguro de pagamento e validação server-side.
+- Armazenamento seguro de Access Token e troca de conta pelo painel.
+- Provisionamento automático após pagamento aprovado.
+- Expiração absoluta após 24 horas corridas.
+- Renovação transacional com reset de vencimento.
+- Painel administrativo funcional com persistência.
+- Testes no E50UG físico, reboot, NAND e quatro dispositivos.
 
-## Bloqueio técnico explícito
-Não existe backend HTTP de aplicação no RouterOS nativo. A REST API RouterOS não pode ser usada diretamente pelo browser por falta de CORS/preflight e porque credenciais não podem ser expostas. O fluxo Pix automático de produção permanece bloqueado até existir mecanismo seguro de acionamento/execução compatível com a restrição “somente RouterOS nativo”.
+## Bloqueio arquitetural
+RouterOS nativo pode hospedar arquivos, executar scripts e realizar HTTPS de saída, mas não fornece um backend HTTP genérico para receber o POST do formulário do cliente e devolver respostas dinâmicas. A REST API RouterOS não deve ser chamada pelo JavaScript público: exporia credenciais e a documentação não oferece CORS/preflight para esse fluxo.
+
+O Mercado Pago exige Access Token privado. Sem um canal de execução seguro entre browser e script, não é possível entregar o fluxo completo de cobrança automática mantendo somente HTML estático + RouterOS nativo. Não simular a confirmação no cliente nem aceitar status enviado pelo navegador.
+
+## Próximo passo obrigatório
+Executar routeros/00-preflight.rsc no roteador e enviar saída redigida. Em seguida, validar os scripts de perfil e Trial num ambiente de teste antes de produção. A conclusão do módulo Pix exige decisão explícita: aceitar um pequeno serviço local autenticado (o que já não é RouterOS nativo puro) ou aceitar operação manual pelo administrador.
