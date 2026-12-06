@@ -2,48 +2,46 @@
 
 ## Requisitos definidos
 
-- E50UG / RouterOS 7.20.8 Long-term no diagnóstico anterior.
-- Portal, serviço e dados no próprio MikroTik; sem VPS ou banco externo.
-- NAND interna para root-dir, estado e certificados; USB exclusivamente para backup.
+- MikroTik E50UG / RouterOS 7.20.8 Long-term no diagnóstico.
+- Portal, backend, dados e certificados no próprio MikroTik; sem VPS ou banco de aplicação externo.
+- NAND interna para Container/root-dir e mounts; USB exclusivamente para backup.
 - R$ 15,00 por 24 horas corridas.
-- Até 3 sessões simultâneas.
-- Sem limite de banda imposto pelo perfil.
-- Trial 10 minutos, reset em 1 dia.
-- Cadastro/login por telefone e senha; renovação com mesma identidade.
-- Mercado Pago Pix e painel administrativo local.
+- Até 3 sessões simultâneas por conta.
+- Sem limite de banda imposto pelo perfil do projeto.
+- Trial de 10 minutos, reset em 1 dia.
+- Cadastro/login por telefone e senha; renovação com a mesma identidade.
+- Mercado Pago Pix; primeiro token configurado pelo painel local /admin.
 
 ## Desenvolvido no GitHub
 
-- Portal Hotspot em português com login CHAP e checkout Pix desativado por padrão.
-- Serviço Go ARMv5 com imagem scratch, sem shell.
-- Criação de Pix, QR Code/copia e cola e consulta server-side.
-- Persistência de pedido antes da chamada ao provedor e recuperação por external_reference em caso de resposta perdida.
-- Senhas e tokens Mercado Pago cifrados com AES-256-GCM.
-- Painel /admin com HTTPS, Basic Auth, allowlist CIDR, rate limit, validação de token e persistência cifrada.
-- Credencial por pedido, para continuar consultando cobranças antigas após trocar a conta Mercado Pago.
-- Ledger de créditos de 24h e recálculo de validade após reembolso/chargeback detectado.
-- Reversão retryable, expiração e desconexão de sessões.
-- Limpeza de QR, e-mail e senha transitória após provisionamento.
-- Escrita JSON temporária, fsync, rename e rollback em memória quando falha a persistência.
-- Preflight somente leitura ampliado.
-- Templates RouterOS 07–11 para device-mode, VETH/NAT, CA REST, usuário REST, NTP e fuso.
-- Guia de implantação interna NAND e modelo de backup USB.
-- Testes unitários de criptografia, CPF, store, REST, CORS, ledger e allowlist.
+- Portal Hotspot em português, login CHAP por HTTPS, Trial, checkout Pix e recuperação de cobrança com telefone/senha.
+- Serviço Go compilado para linux/arm/v5 e imagem Docker scratch.
+- Criação de cobrança de R$ 15,00, QR/copia e cola, idempotência e consulta server-side com validação de valor/moeda/referência.
+- Recuperação de criação após falha de rede e recuperação da cobrança após refresh.
+- Access Token Mercado Pago configurado em /admin, validado e cifrado em state.json; não fica no portal nem no envlist.
+- Painel /admin com HTTPS, Basic Auth, allowlist CIDR, rate limit e troca de conta/token.
+- Senhas Hotspot e tokens por cobrança cifrados com AES-256-GCM.
+- Ledger de créditos de 24h usando timestamp real de aprovação; renovação soma ao vencimento atual.
+- Reconciliação periódica de reembolso/chargeback e reversão do crédito correspondente.
+- Provisionamento, renovação, desativação e desconexão via RouterOS REST HTTPS.
+- Perfil de três sessões simultâneas, sem rate-limit; Trial 10m/reset 1d.
+- Recuperação de pagamento protegida por senha, rate limit por IP e telefone.
+- JSON atômico com fsync, rename e rollback em memória quando a persistência falha.
+- Preflight somente leitura ampliado para interfaces, bridge, DHCP, rotas, DNS, firewall, serviços e Hotspot.
+- Templates RouterOS 00–19 para diagnóstico, Hotspot, segurança, backup USB, device-mode, VETH/NAT, REST TLS, NTP, IP Cloud ACME, HTTPS, diretórios, Container e start.
+- Backup binário criptografado + cópia de rootfs/data/certs/portal para USB; procedimento de restauração documentado.
+- CI valida sintaxe JS (incluindo painel embutido), gofmt, testes Go com race detector, go vet, cross-build ARMv5 e TAR Docker.
 
-## CI
+## Ainda depende do aparelho e da rede real
 
-O CI executa sintaxe JavaScript, gofmt, testes Go com race detector, go vet, cross-build linux/arm/v5 e construção de arquivo Docker ARMv5. O resultado mais recente precisa ser conferido no GitHub após as últimas alterações. CI não comprova funcionamento no E50UG físico.
+- Instalar o pacote container-7.20.8-arm.npk e confirmar device-mode fisicamente.
+- Medir espaço NAND após pacote e extração; o diagnóstico anterior encontrou cerca de 104,4 MB livres.
+- Confirmar diretório flash/ persistente, portas WAN/LAN, DHCP/PPPoE/VLAN/MAC binding do provedor, bridge e interface list WAN.
+- Emitir certificado IP Cloud/ACME, exportar e testar renovação/scheduler.
+- Configurar IP administrativo estável e ADMIN_ALLOWED_CIDRS.
+- Testar backup e restauração com o USB físico.
+- Homologar Pix, renovação, 3 sessões, Trial, chargeback, reboot, NTP e perda de energia no E50UG.
 
-## Ainda depende do equipamento e de credenciais reais
+## Limite
 
-- Confirmar pacote Container exato para RouterOS instalado.
-- O device-mode anterior era home; habilitar hotspot=yes, container=yes e scheduler=yes e confirmar fisicamente em até 5 minutos.
-- Confirmar diretório NAND persistente e espaço depois da extração.
-- Definir WAN/LAN, VETH, NAT, firewall e endereços sem conflito.
-- Emitir certificado público IP Cloud/ACME e validar exportação automática para o Container.
-- Definir IP administrativo separado dos clientes e configurar ADMIN_ALLOWED_CIDRS.
-- Testar o USB, backup binário, cópia de state/certs e restauração.
-- Homologar pagamentos e chargebacks com credenciais de teste.
-- Testar reboot, perda de energia, NTP e falha de rede.
-
-Não existe como concluir esses itens apenas no GitHub. Não instalar em produção nem aceitar pagamentos reais até a homologação.
+O CI verifica o código e a imagem, não o hardware físico. A instalação na NAND contraria a recomendação MikroTik de usar disco externo para volumes Container e precisa ser interrompida se não houver margem livre segura. Não aceitar pagamentos reais até todos os testes físicos e de aceitação passarem.
