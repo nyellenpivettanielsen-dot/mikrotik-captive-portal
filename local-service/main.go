@@ -449,6 +449,18 @@ func (a *app) reconcile(ctx context.Context) {
 		if o.Status == "creating" && now.Sub(o.CreatedAt) >= 10*time.Second {
 			recovered, err := a.recoverCreating(ctx, o)
 			if err == nil && recovered.ProviderID != "" { o = recovered }
+			if now.Sub(o.CreatedAt) > time.Hour && o.ProviderID == "" {
+				o.Status = "creation_failed"
+				_ = a.store.put(o)
+			}
+		}
+		if o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute && o.ProviderID != "" {
+			token, tokenErr := a.tokenForOrder(o)
+			if tokenErr == nil {
+				if status, statusErr := a.payments.status(ctx, o.ProviderID, token); statusErr == nil {
+					_ = a.applyProviderStatus(ctx, o, status)
+				}
+			}
 		}
 		if o.Status == "pending" || o.Status == "approved" {
 			due := o.LastProviderCheckAt.IsZero()
