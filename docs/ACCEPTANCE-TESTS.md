@@ -7,6 +7,10 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar pacote container compatível com versão e arm32v5.
 - [ ] Registrar espaço NAND livre antes/depois; confirmar imagem cabe sem comprometer RouterOS.
 - [ ] Confirmar que o portal abre sem depender do GitHub.
+- [ ] Confirmar IP Cloud DDNS, certificado ACME válido e renovação automática.
+- [ ] Confirmar Hotspot HTTPS com hostname IP Cloud e API HTTPS na porta 8443.
+- [ ] Confirmar exportação do certificado para o Container e restart somente após mudança de fingerprint.
+- [ ] Confirmar scheduler de refresh no startup e diariamente.
 - [ ] Confirmar que o portal Hotspot usa HTTPS com certificado confiável.
 - [ ] Confirmar que a API local usa HTTPS com certificado confiável e rejeita origem HTTP.
 - [ ] Confirmar persistência do root-dir após reboot.
