@@ -34,6 +34,8 @@
 - routeros/15-schedule-cert-refresh-template.rsc
 - routeros/16-create-local-directories-template.rsc
 - routeros/17-hotspot-html-directory-template.rsc
+- routeros/18-create-local-container-template.rsc
+- routeros/19-start-local-container-template.rsc
 
 ## Documentos
 
