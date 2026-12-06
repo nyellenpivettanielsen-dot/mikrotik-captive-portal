@@ -18,7 +18,8 @@ API local em Go para o E50UG: cria cobrança Pix no Mercado Pago, consulta a apr
 
 ## Variáveis obrigatórias
 
-- `MP_ACCESS_TOKEN`: token privado Mercado Pago; usar credenciais de teste.\n- O formulário também exige CPF válido para identificação do pagador no Mercado Pago; o serviço não guarda o CPF no JSON local.
+- `MP_ACCESS_TOKEN`: token privado Mercado Pago; usar credenciais de teste.
+- O formulário também exige CPF válido para identificação do pagador no Mercado Pago; o serviço não guarda o CPF no JSON local.
 - `DATA_ENCRYPTION_KEY`: chave Base64 de 32 bytes para AES-256-GCM.
 - `PORTAL_ORIGIN`: origem exata do portal, sem barra final.
 - `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.
