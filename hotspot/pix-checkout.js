@@ -4,6 +4,7 @@
   if (!form) return;
   var apiBase = String(window.HOTSPOT_PIX_API_BASE || "");
   while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
+  if (apiBase && apiBase.indexOf("https://") !== 0) apiBase = "";
   var submit = document.getElementById("pix-submit");
   var result = document.getElementById("pix-result");
   var qrWrap = document.getElementById("pix-qr-wrap");
