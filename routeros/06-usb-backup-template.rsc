@@ -9,6 +9,7 @@
 
 :local diskName "usb1"
 :local appRoot "hotspot-pix"
+:if ([:len [/file find where name="flash"]] > 0) do={ :set appRoot "flash/hotspot-pix" }
 :local backupLabel "backup-AAAA-MM-DD"
 :local backupPassword "SUBSTITUA-POR-SENHA-FORTE-LOCAL"
 
@@ -30,6 +31,10 @@
 # A pasta certs contém a chave privada TLS: proteja fisicamente o USB.
 /file copy ($appRoot . "/data") name=($backupDir . "/data")
 /file copy ($appRoot . "/certs") name=($backupDir . "/certs")
+/file copy ($appRoot . "/portal") name=($backupDir . "/portal")
+:if ([:len [/file find where name=($appRoot . "/refresh-api-cert.rsc")]] > 0) do={
+    /file copy ($appRoot . "/refresh-api-cert.rsc") name=($backupDir . "/refresh-api-cert.rsc")
+}
 /file copy "hotspot" name=($backupDir . "/hotspot")
 :if ([:len [/file find where name="login.html"]] > 0) do={
     /file copy "login.html" name=($backupDir . "/login.html")
