@@ -37,6 +37,10 @@ Exemplo ilustrativo — substituir nomes, IPs e certificado após mapear a topol
 
 A regra de firewall para permitir HTTPS do container ao próprio roteador deve ser posicionada antes da regra final de drop da cadeia input, com interface e IP de origem específicos. Não abrir 443 para a rede Hotspot inteira.
 
+## HTTPS do portal e da API
+
+O portal Hotspot deve usar um certificado confiável e o método HTTPS do Hotspot; o hostname do certificado precisa corresponder ao DNS do portal. A API local também serve HTTPS com TLS_CERT_FILE e TLS_KEY_FILE. O navegador deve acessar a API por URL https:// e o CORS deve usar a origem HTTPS exata. Não usar certificado autoassinado que os clientes não confiem, nem enviar senha por HTTP. A chave do certificado montada no container deve ficar protegida.
+
 ## Rede
 
 O serviço deve estar em uma VETH/rede privada, sem endereço público. O RouterOS precisa permitir que o container alcance:
