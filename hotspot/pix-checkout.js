@@ -6,6 +6,10 @@
   while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1);
   if (apiBase && apiBase.indexOf("https://") !== 0) apiBase = "";
   var submit = document.getElementById("pix-submit");
+  var recoverForm = document.getElementById("pix-recover-form");
+  var recoverSubmit = document.getElementById("pix-recover-submit");
+  var activePhone = "";
+  var activePassword = "";
   var result = document.getElementById("pix-result");
   var qrWrap = document.getElementById("pix-qr-wrap");
   var qrImage = document.getElementById("pix-qr");
@@ -26,7 +30,8 @@
   if (apiBase) {
     submit.disabled = false;
     submit.textContent = "Gerar Pix de R$ 15,00";
-    message("Informe seus dados para gerar a cobrança Pix.");
+    recoverSubmit.disabled = false;
+    message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
   }
   form.addEventListener("submit", function (event) {
     event.preventDefault();
@@ -35,7 +40,10 @@
     var cpf = document.getElementById("pix-cpf").value.replace(/[^0-9]/g, "");
     var phone = document.getElementById("pix-phone").value.trim();
     var password = document.getElementById("pix-password").value;
+    activePhone = phone;
+    activePassword = password;
     submit.disabled = true;
+    recoverSubmit.disabled = true;
     message("Gerando cobrança Pix…");
     request("/api/v1/payments", {
       method: "POST",
@@ -55,6 +63,44 @@
     }).catch(function (error) {
       message(error.message);
       submit.disabled = false;
+      recoverSubmit.disabled = false;
+    });
+  });
+  recoverForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!apiBase || polling) return;
+    activePhone = document.getElementById("pix-recover-phone").value.trim();
+    activePassword = document.getElementById("pix-recover-password").value;
+    recoverSubmit.disabled = true;
+    submit.disabled = true;
+    message("Consultando sua cobrança Pix…");
+    request("/api/v1/payments/recover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: activePhone, password: activePassword })
+    }).then(function (payment) {
+      if (!payment.id) throw new Error("Não encontramos uma cobrança recuperável.");
+      activePaymentId = payment.id;
+      pollDeadline = Date.now() + (10 * 60 * 1000);
+      copyField.value = payment.qr_code || "";
+      qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";
+      qrImage.hidden = !payment.qr_code_base64;
+      qrWrap.hidden = !payment.qr_code && !payment.qr_code_base64;
+      if (payment.status === "approved" && payment.provisioned) {
+        document.getElementById("username").value = activePhone.replace(/[^0-9]/g, "");
+        document.getElementById("password").value = activePassword;
+        message("Pagamento já confirmado. Seu acesso está provisionado; entre com seu telefone e senha.");
+        recoverSubmit.disabled = false;
+        if (window.showTab) window.showTab("login-panel");
+        return;
+      }
+      message(payment.status === "creating" ? "Localizamos a cobrança; confirmando no Mercado Pago…" : "Cobrança recuperada. Após pagar, aguarde a confirmação.");
+      polling = true;
+      pollStatus();
+    }).catch(function (error) {
+      message(error.message);
+      recoverSubmit.disabled = false;
+      submit.disabled = false;
     });
   });
   function pollStatus() {
@@ -63,6 +109,7 @@
       message("A consulta automática foi pausada após 10 minutos. O pagamento pode ter sido concluído; confira o status com o administrador antes de pagar novamente.");
       polling = false;
       submit.disabled = false;
+      recoverSubmit.disabled = false;
       return;
     }
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
@@ -79,10 +126,12 @@
           return;
         }
         if (payment.status === "approved" && payment.provisioned) {
-          document.getElementById("username").value = document.getElementById("pix-phone").value.replace(/[^0-9]/g, "");
-          document.getElementById("password").value = document.getElementById("pix-password").value;
+          document.getElementById("username").value = activePhone.replace(/[^0-9]/g, "");
+          document.getElementById("password").value = activePassword;
           message("Pagamento confirmado e acesso provisionado. Entre com seu telefone e senha.");
           polling = false;
+          submit.disabled = false;
+          recoverSubmit.disabled = false;
           if (window.showTab) window.showTab("login-panel");
           return;
         }
@@ -96,6 +145,7 @@
           message(payment.status === "creation_failed" ? "Não foi possível confirmar a criação desta cobrança. Você pode tentar novamente; se houve débito, procure o administrador antes de pagar de novo." : "Pagamento com status: " + payment.status + ". Se necessário, solicite ajuda ao administrador.");
           polling = false;
           submit.disabled = false;
+          recoverSubmit.disabled = false;
           return;
         }
         message("Aguardando confirmação do Pix…");
