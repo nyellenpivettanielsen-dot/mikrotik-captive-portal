@@ -76,6 +76,7 @@ type order struct {
 	ReversedAt time.Time `json:"reversed_at,omitempty"`
 	LastProviderCheckAt time.Time `json:"last_provider_check_at,omitempty"`
 	Provisioned bool `json:"provisioned"`
+	ReversalApplied bool `json:"reversal_applied,omitempty"`
 	ProvisioningError string `json:"provisioning_error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
