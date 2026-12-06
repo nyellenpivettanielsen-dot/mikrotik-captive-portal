@@ -20,6 +20,11 @@ func TestPasswordVaultEncryptsAndDecrypts(t *testing.T) {
 	if decrypted != "correct horse battery staple" { t.Fatal("password round trip failed") }
 }
 
+func TestValidCPF(t *testing.T) {
+	if !validCPF("52998224725") { t.Fatal("known valid CPF rejected") }
+	if validCPF("11111111111") || validCPF("12345678900") { t.Fatal("invalid CPF accepted") }
+}
+
 func TestNormalizePhone(t *testing.T) {
 	if got := normalizePhone("(51) 99999-8888"); got != "51999998888" { t.Fatalf("unexpected normalized phone: %s", got) }
 	if !validPhone("51999998888") { t.Fatal("valid Brazilian phone rejected") }
