@@ -273,3 +273,19 @@ func TestFileStorePrunesProvisionedPaymentPresentationData(t *testing.T) {
 		t.Fatal("old payment credential or phone was retained beyond reconciliation window")
 	}
 }
+
+
+func TestProviderPollingThrottleUsesMemoryForUnchangedStatuses(t *testing.T) {
+	a := &app{providerChecks: make(map[string]time.Time)}
+	now := time.Now().UTC()
+	o := order{PublicID:"pending-1", Status:"pending", CreatedAt:now}
+	if !a.providerCheckDue(o, now) { t.Fatal("first pending check should be due") }
+	a.markProviderChecked(o.PublicID, now)
+	if a.providerCheckDue(o, now.Add(10*time.Second)) { t.Fatal("pending check ran before 30 seconds") }
+	if !a.providerCheckDue(o, now.Add(31*time.Second)) { t.Fatal("pending check should be due after 30 seconds") }
+	o.Status = "approved"
+	o.AccessExpiresAt = now.Add(24*time.Hour)
+	a.markProviderChecked(o.PublicID, now)
+	if a.providerCheckDue(o, now.Add(10*time.Minute)) { t.Fatal("approved check ran before 15 minutes") }
+	if !a.providerCheckDue(o, now.Add(16*time.Minute)) { t.Fatal("approved check should be due after 15 minutes") }
+}
