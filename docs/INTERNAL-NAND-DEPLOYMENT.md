@@ -106,7 +106,9 @@ Antes da criação do Container, execute routeros/16-create-local-directories-te
 14. Copiar portal para a pasta Hotspot, configurar html-directory e testar login, Trial, Pix e três sessões por notebook ligado por cabo.
 15. Somente depois conectar o roteador Wi-Fi em modo AP/Bridge.
 
-Procedimento de restauração detalhado em `docs/USB-BACKUP-RESTORE.md`.\n\n## Backup USB
+Procedimento de restauração detalhado em `docs/USB-BACKUP-RESTORE.md`.
+
+## Backup USB
 
 O backup deve conter:
 - backup binário RouterOS criptografado;
