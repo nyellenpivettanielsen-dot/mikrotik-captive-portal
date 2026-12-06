@@ -81,4 +81,4 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Documentar rollback.
 
 ## Critério de liberação
-Todos os testes devem passar. A versão atual ainda não está aprovada para produção; painel administrativo, estorno/chargeback, retenção e homologação física permanecem bloqueios.
+Todos os testes devem passar. A versão atual ainda não está aprovada para produção; homologação física, estados reais de reembolso/chargeback, backup USB e validação TLS/rede permanecem bloqueios.
