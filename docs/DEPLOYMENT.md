@@ -64,7 +64,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 
 ## Etapa 5 — Container local
 
-1. Baixar o artefato TAR ARMv5 do GitHub Actions e enviá-lo para appRoot/hotspot-pix-armv5.tar.
+1. Baixar o artefato `hotspot-pix-armv5-experimental` no [GitHub Actions run #420](https://github.com/nyellenpivettanielsen-dot/mikrotik-captive-portal/actions/runs/47596661589), extrair `hotspot-pix-armv5.tar` e enviá-lo para appRoot/hotspot-pix-armv5.tar. O artefato expira em 05/01/2027; pode ser reconstruído pelo CI.
 2. Executar routeros/18-create-local-container-template.rsc depois de preencher localmente os placeholders.
 3. O template usa sintaxe RouterOS 7.20.8: /container/mounts add name=..., propriedade mounts= e envlists=. Não usar mountlists= de versões posteriores.
 4. O serviço usa mounts NAND appRoot/data → /var/lib/hotspot e appRoot/certs → /certs. O MP Access Token não fica no envlist; configurar pelo painel /admin depois do primeiro start.
