@@ -26,7 +26,7 @@
 - Limpeza de QR, e-mail e senha transitória após provisionamento.
 - Escrita JSON temporária, fsync, rename e rollback em memória quando falha a persistência.
 - Preflight somente leitura ampliado.
-- Templates RouterOS 07–10 para device-mode, VETH/NAT, CA REST e usuário REST.
+- Templates RouterOS 07–11 para device-mode, VETH/NAT, CA REST, usuário REST, NTP e fuso.
 - Guia de implantação interna NAND e modelo de backup USB.
 - Testes unitários de criptografia, CPF, store, REST, CORS, ledger e allowlist.
 
