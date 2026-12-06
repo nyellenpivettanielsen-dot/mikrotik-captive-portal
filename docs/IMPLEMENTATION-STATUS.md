@@ -40,7 +40,7 @@ O CI executa sintaxe JavaScript, gofmt, testes Go com race detector, go vet, cro
 - O device-mode anterior era home; habilitar hotspot=yes e container=yes e confirmar fisicamente em até 5 minutos.
 - Confirmar diretório NAND persistente e espaço depois da extração.
 - Definir WAN/LAN, VETH, NAT, firewall e endereços sem conflito.
-- Definir domínio e certificados públicos confiáveis.
+- Emitir certificado público IP Cloud/ACME e validar exportação automática para o Container.
 - Definir IP administrativo separado dos clientes e configurar ADMIN_ALLOWED_CIDRS.
 - Testar o USB, backup binário, cópia de state/certs e restauração.
 - Homologar pagamentos e chargebacks com credenciais de teste.
