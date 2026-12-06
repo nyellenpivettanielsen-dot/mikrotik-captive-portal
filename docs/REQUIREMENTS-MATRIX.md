@@ -25,7 +25,7 @@
 - routeros/07-enable-required-device-mode.rsc
 - routeros/08-container-network-template.rsc
 - routeros/09-rest-certificate-template.rsc
-- routeros/10-rest-user-template.rsc
+- routeros/10-rest-user-template.rsc\n- routeros/11-time-sync-template.rsc
 
 ## Documentos
 
