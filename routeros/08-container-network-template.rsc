@@ -28,10 +28,9 @@
 /interface bridge port add bridge=$bridgeName interface=$vethName
 /ip address add address=$routerPixIP interface=$bridgeName comment="Hotspot Pix container gateway"
 
-# DNS do RouterOS para o Container. O firewall limita consultas à VETH.
-/ip dns set allow-remote-requests=yes
-/ip firewall filter add chain=input action=accept src-address=$containerIP dst-address=172.31.255.1 protocol=udp dst-port=53 place-before=0 comment="Hotspot Pix: DNS from container"
-/ip firewall filter add chain=input action=accept src-address=$containerIP dst-address=172.31.255.1 protocol=tcp dst-port=53 place-before=0 comment="Hotspot Pix: DNS TCP from container"
+# O Container usa DNS publico configurado no proprio container; nao precisa abrir DNS no input do RouterOS.
+# O allow-remote-requests=yes abaixo serve aos clientes Hotspot e fica protegido pelo firewall input LAN.
+:do { /ip dns set allow-remote-requests=yes } on-error={ :put "Confira manualmente /ip dns allow-remote-requests." }
 
 # REST HTTPS do Container para o RouterOS.
 /ip firewall filter add chain=input action=accept src-address=$containerIP dst-address=172.31.255.1 protocol=tcp dst-port=443 place-before=0 comment="Hotspot Pix: RouterOS REST from container"
