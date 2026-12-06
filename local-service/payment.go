@@ -47,6 +47,7 @@ type order struct {
 	QRCodeBase64 string `json:"qr_code_base64"`
 	TicketURL string `json:"ticket_url"`
 	AccessExpiresAt time.Time `json:"access_expires_at,omitempty"`
+	LastProviderCheckAt time.Time `json:"last_provider_check_at,omitempty"`
 	Provisioned bool `json:"provisioned"`
 	ProvisioningError string `json:"provisioning_error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
