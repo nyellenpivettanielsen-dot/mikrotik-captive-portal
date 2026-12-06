@@ -28,6 +28,7 @@ type paymentClient struct {
 type mpCreateResponse struct {
 	ID int64 `json:"id"`
 	Status string `json:"status"`
+	DateApproved string `json:"date_approved"`
 	PointOfInteraction struct {
 		TransactionData struct {
 			QRCode string `json:"qr_code"`
@@ -43,6 +44,7 @@ type mpSearchResponse struct {
 	Results []struct {
 		ID int64 `json:"id"`
 		Status string `json:"status"`
+		DateApproved string `json:"date_approved"`
 		PointOfInteraction struct {
 			TransactionData struct {
 				QRCode string `json:"qr_code"`
@@ -151,7 +153,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 		TicketURL: result.PointOfInteraction.TransactionData.TicketURL,
 		CreatedAt: now, UpdatedAt: now,
 	}
-	if status == "approved" { o.ApprovedAt = now }
+	if status == "approved" { o.ApprovedAt = parseApprovalTime(result.DateApproved, now) }
 	return o, nil
 }
 
@@ -199,7 +201,7 @@ func (p *paymentClient) findByExternalReference(ctx context.Context, reference, 
 			CreatedAt: now,
 			UpdatedAt: now,
 		}
-		if o.Status == "approved" { o.ApprovedAt = now }
+		if o.Status == "approved" { o.ApprovedAt = parseApprovalTime(item.DateApproved, now) }
 		return o, true, nil
 	}
 	return order{}, false, nil
@@ -220,6 +222,14 @@ func (p *paymentClient) validateToken(ctx context.Context, token string) (mpAcco
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&account); err != nil { return mpAccountResponse{}, err }
 	if account.ID == 0 { return mpAccountResponse{}, fmt.Errorf("Mercado Pago returned no account ID") }
 	return account, nil
+}
+
+
+func parseApprovalTime(raw string, fallback time.Time) time.Time {
+	if raw == "" { return fallback }
+	if parsed, err := time.Parse(time.RFC3339Nano, raw); err == nil { return parsed.UTC() }
+	if parsed, err := time.Parse(time.RFC3339, raw); err == nil { return parsed.UTC() }
+	return fallback
 }
 
 func normalizeStatus(s string) string {
