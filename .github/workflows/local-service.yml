@@ -52,5 +52,5 @@ jobs:
           name: hotspot-pix-armv5-experimental
           path: |
             local-service/dist/payment-service
-            local-service/dist/hotspot-pix-armv5.oci.tar
+            local-service/dist/hotspot-pix-armv5.tar
           retention-days: 7
