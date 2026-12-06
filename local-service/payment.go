@@ -59,6 +59,7 @@ type createPaymentBody struct {
 	PaymentMethodID string `json:"payment_method_id"`
 	Payer struct { Email string `json:"email"` } `json:"payer"`
 	ExternalReference string `json:"external_reference"`
+	DateOfExpiration string `json:"date_of_expiration"`
 }
 
 func (p *paymentClient) create(ctx context.Context,req createPaymentRequest) (order,error) {
@@ -66,7 +67,7 @@ func (p *paymentClient) create(ctx context.Context,req createPaymentRequest) (or
 	if err!=nil || cents<100 { return order{},fmt.Errorf("invalid PRICE_CENTS") }
 	id,err:=randomID()
 	if err!=nil { return order{},err }
-	body:=createPaymentBody{TransactionAmount:float64(cents)/100,Description:"Acesso Hotspot — 24 horas",PaymentMethodID:"pix",ExternalReference:id}
+	body:=createPaymentBody{TransactionAmount:float64(cents)/100,Description:"Acesso Hotspot — 24 horas",PaymentMethodID:"pix",ExternalReference:id,DateOfExpiration:time.Now().UTC().Add(30*time.Minute).Format(time.RFC3339)}
 	body.Payer.Email=req.Email
 	raw,err:=json.Marshal(body)
 	if err!=nil { return order{},err }
