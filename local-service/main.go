@@ -98,6 +98,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
+	mux.HandleFunc("GET /api/v1/config", a.publicConfig)
 	mux.HandleFunc("POST /api/v1/payments", a.createPayment)
 	mux.HandleFunc("POST /api/v1/payments/recover", a.recoverPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
@@ -212,6 +213,14 @@ type createPaymentRequest struct {
 	Phone string `json:"phone"`
 	CPF string `json:"cpf"`
 	Password string `json:"password"`
+}
+
+
+func (a *app) publicConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"pix_enabled": a.payments.currentToken() != "",
+		"price_cents": a.payments.priceCents,
+	})
 }
 
 func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
