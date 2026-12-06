@@ -13,5 +13,6 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETARM} \
 # scratch keeps the runtime image small; no shell or package manager.
 FROM scratch
 COPY --from=build /out/payment-service /payment-service
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 EXPOSE 8080
 ENTRYPOINT ["/payment-service"]
