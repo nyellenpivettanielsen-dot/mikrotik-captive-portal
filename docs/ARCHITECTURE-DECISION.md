@@ -1,45 +1,40 @@
-# Decisão de arquitetura — pagamentos Pix sob restrição RouterOS-only
+# Decisão de arquitetura — serviço local no E50UG
 
-## Contexto
-O escopo exige simultaneamente:
-1. Todo o runtime dentro do E50UG, NAND interna, sem USB, VPS, PHP, Node, container ou banco externo.
-2. Portal público que recebe cadastro, gera Pix Mercado Pago, exibe QR Code/copia e cola, consulta aprovação e provisiona o Hotspot.
-3. Access Token privado e troca de conta pelo painel administrativo.
-4. Nenhum segredo exposto ao navegador ou ao GitHub.
+## Decisão do proprietário
+Tentar a opção A: executar o serviço de pagamentos dentro do MikroTik, sem VPS. O runtime usa Container do RouterOS, mas isso não equivale a RouterOS nativo puro e depende de compatibilidade e armazenamento.
 
-## Conclusão
-Com apenas arquivos estáticos do Hotspot e scripts RouterOS nativos, não há um endpoint de aplicação autenticado para receber os dados do formulário do cliente e devolver uma resposta dinâmica. O RouterOS pode fazer requisições HTTPS de saída com Fetch, mas isso não transforma scripts em uma aplicação HTTP acionável pelo browser.
+## Compatibilidade conhecida
+- E50UG / hEX Refresh: EN7562CT, 2 núcleos a 950 MHz, 512 MB RAM, 128 MB NAND.
+- A documentação MikroTik informa que EN7562CT aceita somente imagens arm32v5 no Container.
+- A MikroTik recomenda armazenamento externo e desaconselha usar a NAND interna para volumes de container.
+- Este projeto não assume USB. Portanto, só avançar se o diagnóstico confirmar espaço suficiente, pacote disponível e tamanho da imagem com margem segura.
 
-Chamar a REST API do RouterOS diretamente do JavaScript não resolve: exigiria colocar credenciais no cliente e a API não oferece o suporte CORS/preflight necessário para esse desenho. Não é aceitável criar um usuário REST com privilégios administrativos e embutir sua senha em HTML/JS.
+## Implementação no GitHub
+O protótipo Go:
+- cria pagamentos Pix de R$ 15,00 via Mercado Pago;
+- retorna QR Code/copia e cola e consulta status pelo backend;
+- cifra senhas de clientes em repouso com AES-256-GCM;
+- usa REST RouterOS por HTTPS com validação de certificado;
+- provisiona usuário Hotspot após aprovação;
+- renova o vencimento somando 24h ao prazo atual, ou iniciando novo prazo se expirado;
+- desabilita o usuário e desconecta sessões quando vence;
+- persiste pedidos/contas em JSON no volume local e retoma processamento após reinício.
 
-## Opções reais
+O portal tem UI de checkout, mas a URL da API permanece vazia e o botão desativado até validar rede, firewall, CORS e certificado. O status aprovado só informa acesso liberado quando o serviço confirma provisionamento.
 
-### Opção 1 — manter RouterOS-only estrito
-- Portal de login e Trial nativos.
-- Usuários e sessões geridos no RouterOS.
-- Operação de pagamento necessariamente manual pelo administrador ou por outro processo confiável fora do portal.
-- Não atende ao requisito de Pix self-service totalmente automático nem painel web de troca de token.
-
-### Opção 2 — serviço local de aplicação dentro do roteador
-- O portal continua no MikroTik.
-- Um processo de aplicação autenticado recebe solicitações e conversa com Mercado Pago.
-- O Access Token fica no serviço, não no browser.
-- Isso deixa de ser RouterOS nativo puro e requer verificar suporte de CPU/arquitetura, RAM, armazenamento e segurança do E50UG; não presumir que container é viável na NAND.
-- Não implementar sem confirmar compatibilidade real do equipamento e política de segurança.
-
-### Opção 3 — serviço externo mínimo
-- Um pequeno backend HTTPS gerencia Mercado Pago e fala com o MikroTik por canal autenticado e restrito.
-- É a solução mais convencional e robusta, mas viola a preferência “tudo dentro do MikroTik”.
-
-## Decisão atual — opção A em validação
-O proprietário escolheu tentar um serviço local dentro do E50UG, sem VPS. Foi adicionado um protótipo Go para ARMv5 que cria cobranças Pix e consulta o status no Mercado Pago. Isso ainda não é um sistema de produção: não provisiona usuários Hotspot, não controla validade de 24h e não oferece painel de troca de conta.
-
-O E50UG usa CPU EN7562CT e suporta apenas imagens arm32v5 no subsistema Container. A MikroTik recomenda armazenamento externo e desaconselha volumes de container na NAND interna. Como o requisito atual não prevê USB, a primeira barreira é confirmar espaço NAND livre, pacote container disponível e tamanho final da imagem. Não ativar containers antes dessa verificação.
+## Riscos e controles
+- O container roda como root para gravar no volume persistente.
+- O usuário REST precisa de read,write,api,rest-api. A permissão write é ampla; restringir usuário por IP /32, www-ssl available-from, firewall e certificado TLS.
+- Segredos ficam no ambiente do container, nunca no browser ou Git.
+- A senha Hotspot é cifrada com AES-GCM; chave e banco precisam ser copiados juntos.
+- JSON local não é banco transacional e precisa de retenção, backup e teste de falha elétrica.
+- Estornos/chargebacks ainda não revogam automaticamente o acesso.
+- Painel administrativo para trocar conta Mercado Pago ainda não existe.
 
 ## Próximos passos
-1. Executar preflight somente leitura e verificar espaço real.
-2. Compilar imagem arm32v5 fora do roteador e medir o tamanho.
-3. Homologar a criação/consulta Pix com credenciais de teste.
-4. Implementar canal restrito do serviço ao RouterOS e provisionamento idempotente.
-5. Implementar vencimento absoluto, renovação e painel administrativo com troca de token.
-6. Se o espaço NAND for insuficiente ou a operação exigir desgaste/risco inaceitável, interromper a opção A sem alterar o roteador.
+1. Executar preflight somente leitura e verificar espaço NAND.
+2. Confirmar pacote container e compilar imagem arm32v5 fora do roteador.
+3. Validar VETH, firewall, HTTPS/REST e certificados com usuário dedicado.
+4. Homologar pagamento de teste, provisionamento, renovação, expiração e reboot.
+5. Implementar painel administrativo e fluxo de estorno antes de produção.
+6. Se o espaço NAND for insuficiente ou o risco for inaceitável, interromper a opção A sem alterar o equipamento.
