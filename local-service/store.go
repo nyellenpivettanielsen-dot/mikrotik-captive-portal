@@ -157,6 +157,23 @@ func (s *fileStore) hasPendingPhone(phone string) bool {
 	return false
 }
 
+
+func (s *fileStore) latestRecoverableOrder(phone string) (order, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var latest order
+	found := false
+	for _, o := range s.data.Orders {
+		if o.Phone != phone || (o.Status != "creating" && o.Status != "pending" && o.Status != "approved") { continue }
+		if !found || o.CreatedAt.After(latest.CreatedAt) {
+			latest = o
+			found = true
+		}
+	}
+	if !found { return order{}, errNotFound }
+	return latest, nil
+}
+
 func (s *fileStore) listOrders() []order {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
