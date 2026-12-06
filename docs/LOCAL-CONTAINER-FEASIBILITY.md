@@ -27,7 +27,7 @@ A MikroTik recomenda disco externo com desempenho adequado para containers e des
 A funcionalidade Container é desabilitada por padrão e requer instalação do pacote correspondente, alteração de device-mode e confirmação física por botão/reset ou ciclo de energia conforme instrução apresentada pelo RouterOS. Essa etapa não pode ser feita pelo GitHub e não deve ser tentada sem backup e acesso físico.
 
 ## Segurança
-A MikroTik alerta que imagens de terceiros ampliam a superfície de ataque e que containers executam código com riscos relevantes. Usar apenas imagem mínima construída e auditada pelo projeto, sem shell, sem gerenciador de pacotes, sem portas WAN, com rede isolada e usuário não-root quando compatível.
+A MikroTik alerta que imagens de terceiros ampliam a superfície de ataque e que containers executam código com riscos relevantes. Usar apenas imagem mínima construída e auditada pelo projeto, sem shell, sem gerenciador de pacotes, sem portas WAN e com rede isolada. O protótipo atual roda como root dentro do container para gravar no volume; isso é um risco adicional e deve ser considerado na decisão de instalação.
 
 ## Decisão provisória
 A opção A é tecnicamente explorável como protótipo ARMv5, mas não está aprovada para produção. O primeiro bloqueio é a inspeção do estado real do roteador e o limite de NAND. Se a NAND não comportar o pacote e a imagem sem comprometer o RouterOS, a opção A não atende à restrição sem USB; não forçar a instalação.
