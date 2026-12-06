@@ -47,8 +47,11 @@
 :put "=== ACTIVE HOTSPOT SESSIONS ==="
 /ip hotspot active print detail
 
+:put "=== DISKS / USB (READ ONLY) ==="
+/disk print detail
 :put "=== FILES (REVIEW NAMES/SIZES; DO NOT SHARE SENSITIVE FILE CONTENT) ==="
-/file print
+/file print detail
+:do { /container print detail } on-error={ :put "Container menu unavailable or package not installed" }
 :put "=== NTP CLIENT ==="
 /system ntp client print
 :put "=== PREFLIGHT CONCLUÍDO — nenhuma configuração foi alterada ==="
