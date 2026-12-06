@@ -76,9 +76,9 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 
 1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
 2. Acessar /admin a partir do IP administrativo permitido e inserir Access Token Mercado Pago de teste.
-3. Testar certificado, CORS, API, REST, cadastro, Pix, recuperação da cobrança, aprovação, renovação, 3 sessões, Trial e vencimento.
-4. Conectar notebook por cabo à LAN e aprovar testes de aceitação.
-5. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
+3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
+4. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, login, Trial, Pix de teste, recuperação da cobrança, aprovação, renovação, 3 sessões e vencimento.
+5. Aprovar todos os testes de aceitação.
 6. Somente depois conectar roteador Wi-Fi em AP/Bridge.
 
 Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.
