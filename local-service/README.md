@@ -28,7 +28,7 @@ API local em Go para o E50UG: cria cobrança Pix no Mercado Pago, consulta a apr
 - `ROUTEROS_CA_FILE`: caminho opcional para CA confiável do certificado do roteador.
 - `HOTSPOT_PROFILE`: perfil existente, padrão `plano-24h`.
 - `PRICE_CENTS`: padrão 1500.
-- `DATA_FILE`: padrão `/var/lib/hotspot/orders.json`.
+- `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.\n- `ADMIN_PASSWORD`: senha exclusiva do painel, mínimo 16 caracteres.\n- `ADMIN_ALLOWED_CIDRS`: IP/CIDR administrativo permitido; nunca usar a rede de clientes inteira.
 - `LISTEN_ADDR`: padrão `:8443`.
 
 Gere a chave de cifragem fora do roteador com `openssl rand -base64 32`. Guarde-a junto com backup do banco, em local seguro. Sem ela, as senhas cifradas não podem ser recuperadas.
@@ -58,8 +58,8 @@ docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
 - O processo roda como root dentro do container para gravar no volume persistente. Isolar rede, revisar imagem e restringir o serviço.
 - O usuário REST precisa de `read,write,api,rest-api`; `write` é uma permissão ampla. Restringir por IP de origem, firewall e `www-ssl available-from`.
 - O JSON é protótipo, não banco transacional; não há limpeza/retention automatizada, cluster ou recuperação garantida após falha elétrica.
-- Estorno/chargeback não revoga automaticamente acesso já provisionado.
-- Painel administrativo para trocar conta Mercado Pago ainda não foi implementado. Até existir, a troca exige alterar a variável MP_ACCESS_TOKEN no ambiente do container via acesso administrativo ao RouterOS e reiniciar o container; nunca editar o portal nem registrar o token no GitHub.
+- O serviço mantém ledger de créditos de 24h por pagamento. Reembolso/chargeback detectado na consulta periódica remove somente o crédito revertido e recalcula a validade dos demais pagamentos.
+- A troca de conta Mercado Pago é feita pelo painel local restrito; o token é validado e salvo cifrado. A chave AES e o arquivo state.json precisam entrar juntos no backup.
 - Não habilitar container/device-mode nem configurar URL do portal antes de backup, preflight e teste físico.
 
 Consulte `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
