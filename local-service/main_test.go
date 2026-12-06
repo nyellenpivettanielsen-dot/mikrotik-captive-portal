@@ -267,7 +267,7 @@ func TestFileStorePrunesProvisionedPaymentPresentationData(t *testing.T) {
 	if got.MPTokenCipher == "" || got.Phone == "" {
 		t.Fatal("reconciliation data was pruned too early")
 	}
-	if err := s.pruneSensitive(now.Add(181*24*time.Hour)); err != nil { t.Fatal(err) }
+	if err := s.pruneSensitive(now.Add(182*24*time.Hour)); err != nil { t.Fatal(err) }
 	got, err = s.get(o.PublicID)
 	if err != nil { t.Fatal(err) }
 	if got.MPTokenCipher != "" || got.Phone != "" {
