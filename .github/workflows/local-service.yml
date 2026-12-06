@@ -45,8 +45,8 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: Build ARMv5 OCI image (no push)
         run: |
-          docker buildx build --platform linux/arm/v5 --output type=oci,dest=dist/hotspot-pix-armv5.oci.tar .
-          du -h dist/hotspot-pix-armv5.oci.tar
+          docker buildx build --platform linux/arm/v5 --output type=docker,dest=dist/hotspot-pix-armv5.tar .
+          du -h dist/hotspot-pix-armv5.tar
       - uses: actions/upload-artifact@v4
         with:
           name: hotspot-pix-armv5-experimental
