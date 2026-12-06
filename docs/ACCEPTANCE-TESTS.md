@@ -6,7 +6,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar modelo E50UG, RouterOS v7 e arquitetura reportada.
 - [ ] Confirmar pacote container compatível com versão e arm32v5.
 - [ ] Registrar espaço NAND livre antes/depois; confirmar imagem cabe sem comprometer RouterOS.
-- [ ] Confirmar que o portal abre sem depender do GitHub.
+- [ ] Confirmar que o portal abre sem depender do GitHub.\n- [ ] Confirmar que o portal Hotspot usa HTTPS com certificado confiável.\n- [ ] Confirmar que a API local usa HTTPS com certificado confiável e rejeita origem HTTP.
 - [ ] Confirmar persistência do root-dir após reboot.
 - [ ] Confirmar NTP, relógio e fuso.
 - [ ] Testar backup/restauração do banco JSON e da chave AES juntos.
