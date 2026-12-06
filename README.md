@@ -44,7 +44,7 @@ O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik 
 2. Criar backup binário criptografado e testar cópia no USB.
 3. Executar somente `routeros/00-preflight.rsc`.
 4. Conferir portas, bridge, DHCP, rotas, DNS, disco, device-mode e arquivos existentes.
-5. O device-mode anterior era home, que bloqueia Hotspot e Container; ativar hotspot=yes, container=yes e scheduler=yes somente depois do backup e da revisão.
+5. Instalar primeiro container-7.20.8-arm.npk; depois habilitar hotspot=yes, container=yes e scheduler=yes em device-mode, seguindo o prompt de confirmação física. Não segurar RESET.
 6. Não alterar firewall até revisar a saída real.
 
 Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI bem-sucedido não equivale a teste no E50UG físico.
