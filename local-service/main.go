@@ -33,6 +33,7 @@ type app struct {
 	createMu sync.Mutex
 	billingMu sync.Mutex
 	lastPrune time.Time
+	providerChecks map[string]time.Time
 }
 
 func main() {
@@ -84,6 +85,7 @@ func main() {
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
+		providerChecks: make(map[string]time.Time),
 	}
 	go a.runWorker()
 
@@ -317,12 +319,15 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 			_ = a.store.put(o)
 		}
 	}
-	if (o.Status == "pending" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 15*time.Second)) ||
-		(o.Status == "approved" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 5*time.Minute)) {
+	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) {
 		token, tokenErr := a.tokenForOrder(o)
 		if tokenErr == nil && o.ProviderID != "" {
 			status, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
-			if statusErr == nil { _ = a.applyProviderStatus(r.Context(), o, status); o, _ = a.store.get(o.PublicID) }
+			if statusErr == nil {
+				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+				_ = a.applyProviderStatus(r.Context(), o, status)
+				o, _ = a.store.get(o.PublicID)
+			}
 		}
 	}
 	if o.Status == "approved" && !o.Provisioned {
@@ -335,14 +340,15 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 func (a *app) applyProviderStatus(ctx context.Context, o order, status string) error {
 	if status == "" { return nil }
 	if status == o.Status {
-		o.LastProviderCheckAt = time.Now().UTC()
-		return a.store.put(o)
+		a.markProviderChecked(o.PublicID, time.Now().UTC())
+		return nil
 	}
 	if o.Status == "refunded" || o.Status == "rejected" || o.Status == "expired" { return nil }
 	if o.Status == "approved" && status == "pending" { return nil }
 	o.Status = status
 	now := time.Now().UTC()
 	o.LastProviderCheckAt = now
+	a.markProviderChecked(o.PublicID, now)
 	if status == "approved" && o.ApprovedAt.IsZero() { o.ApprovedAt = now }
 	if status == "refunded" && o.ReversedAt.IsZero() { o.ReversedAt = now }
 	if err := a.store.put(o); err != nil { return err }
@@ -507,6 +513,23 @@ func (a *app) reconcile(ctx context.Context) {
 	if a.lastPrune.IsZero() || now.Sub(a.lastPrune) >= 24*time.Hour {
 		if err := a.store.pruneSensitive(now); err != nil { log.Printf("sensitive data cleanup failed") } else { a.lastPrune = now }
 	}
+}
+
+
+func (a *app) providerCheckDue(o order, now time.Time) bool {
+	if o.Status == "approved" && now.Sub(o.CreatedAt) > 180*24*time.Hour { return false }
+	interval := 30*time.Second
+	if o.Status == "approved" {
+		interval = 15*time.Minute
+		if !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt) { interval = 6*time.Hour }
+	}
+	last := a.providerChecks[o.PublicID]
+	if last.IsZero() { last = o.LastProviderCheckAt }
+	return last.IsZero() || now.Sub(last) >= interval
+}
+
+func (a *app) markProviderChecked(id string, at time.Time) {
+	a.providerChecks[id] = at
 }
 
 func normalizePhone(s string) string {
