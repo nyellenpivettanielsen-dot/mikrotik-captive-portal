@@ -28,6 +28,10 @@
 - routeros/09-rest-certificate-template.rsc
 - routeros/10-rest-user-template.rsc
 - routeros/11-time-sync-template.rsc
+- routeros/12-public-acme-certificate-template.rsc
+- routeros/13-hotspot-https-profile-template.rsc
+- routeros/14-export-api-cert-template.rsc
+- routeros/15-schedule-cert-refresh-template.rsc
 
 ## Documentos
 
