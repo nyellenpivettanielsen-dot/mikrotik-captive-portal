@@ -174,15 +174,15 @@ func (s *fileStore) pruneSensitive(now time.Time) error {
 			s.data.Orders[id] = o
 			changed = true
 		}
-		if (o.Status == "rejected" || o.Status == "expired" || o.Status == "refunded" || o.Status == "creation_failed") && now.Sub(o.UpdatedAt) > 30*24*time.Hour && o.MPTokenCipher != "" {
-			o.MPTokenCipher = ""
+		if (o.Status == "rejected" || o.Status == "expired" || o.Status == "refunded" || o.Status == "creation_failed") && now.Sub(o.UpdatedAt) > 30*24*time.Hour {
+			if o.MPTokenCipher != "" { o.MPTokenCipher = ""; changed = true }
+			if o.Phone != "" { o.Phone = ""; changed = true }
 			s.data.Orders[id] = o
-			changed = true
 		}
-		if o.Status == "approved" && !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt.Add(180*24*time.Hour)) && o.MPTokenCipher != "" {
-			o.MPTokenCipher = ""
+		if o.Status == "approved" && !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt.Add(180*24*time.Hour)) {
+			if o.MPTokenCipher != "" { o.MPTokenCipher = ""; changed = true }
+			if o.Phone != "" { o.Phone = ""; changed = true }
 			s.data.Orders[id] = o
-			changed = true
 		}
 	}
 	if !changed { return nil }
