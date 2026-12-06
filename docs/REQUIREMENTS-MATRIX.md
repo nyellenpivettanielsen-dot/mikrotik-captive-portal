@@ -45,6 +45,7 @@
 - routeros/17-hotspot-html-directory-template.rsc
 - routeros/18-create-local-container-template.rsc
 - routeros/19-start-local-container-template.rsc
+- routeros/20-hotspot-server-template.rsc
 
 ## Documentos
 
