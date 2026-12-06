@@ -529,7 +529,11 @@ func (a *app) providerCheckDue(o order, now time.Time) bool {
 	interval := 30*time.Second
 	if o.Status == "approved" {
 		interval = 15*time.Minute
-		if !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt) { interval = 6*time.Hour }
+		currentExpiry := o.AccessExpiresAt
+		if a.store != nil {
+			if acct, ok := a.store.getAccount(o.Phone); ok { currentExpiry = acct.ExpiresAt }
+		}
+		if !currentExpiry.IsZero() && now.After(currentExpiry) { interval = 6*time.Hour }
 	}
 	last := a.providerChecks[o.PublicID]
 	if last.IsZero() { last = o.LastProviderCheckAt }
