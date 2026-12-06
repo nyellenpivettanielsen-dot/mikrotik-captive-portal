@@ -51,7 +51,7 @@ O E50UG/EN7562CT só aceita imagens arm32v5. O diagnóstico anterior encontrou c
 
 1. Confirmar prefixo NAND persistente em /file print detail (se existir pasta flash, usar dentro dela).
 2. Instalar pacote Container exatamente compatível com RouterOS instalado.
-3. O preflight anterior mostrou device-mode=home, que desabilita Hotspot e Container. Habilitar somente hotspot=yes e container=yes com uma única alteração, depois confirmar fisicamente em até 5 minutos por ciclo de energia (desligar/ligar; reboot normal cancela). Use routeros/07-enable-required-device-mode.rsc somente depois do backup.
+3. O preflight anterior mostrou device-mode=home, que desabilita Hotspot e Container. Habilitar somente hotspot=yes, container=yes e scheduler=yes com uma única alteração, depois confirmar fisicamente em até 5 minutos por ciclo de energia (desligar/ligar; reboot normal cancela). Use routeros/07-enable-required-device-mode.rsc somente depois do backup.
 4. Importar TAR ARMv5 construído no computador via /container/add file=....
 5. Definir root-dir e mounts dentro da NAND confirmada.
 6. Criar VETH/bridge privada, NAT de saída e regras de acesso mínimas.
