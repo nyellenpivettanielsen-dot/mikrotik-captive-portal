@@ -70,7 +70,9 @@ Depois do device-mode, usar os templates 08, 09 e 10 somente após conferir IPs 
 - Access Token é validado e cifrado no state.json. Cada pedido guarda sua credencial cifrada.
 - Usar credenciais de teste do Mercado Pago.
 
-Antes de homologar validade e vencimento, executar routeros/11-time-sync-template.rsc depois de WAN/DNS estarem ativos e confirmar sincronização NTP.\n\n## Etapa 5 — homologação
+Antes de homologar validade e vencimento, executar routeros/11-time-sync-template.rsc depois de WAN/DNS estarem ativos e confirmar sincronização NTP.
+
+## Etapa 5 — homologação
 
 Seguir docs/ACCEPTANCE-TESTS.md:
 - login CHAP e Trial;
