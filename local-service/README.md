@@ -55,7 +55,9 @@ O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON loca
 
 O E50UG está em RouterOS 7.20.8: use a sintaxe de mounts nomeados do RouterOS 7.20 (propriedade mounts=). Não use mountlists=, que é a sintaxe de versões posteriores.
 
-A reconciliação periódica consulta status do Mercado Pago, usa o timestamp real de aprovação para as 24h e reverte créditos em estornos/chargebacks; erros de consulta não são tratados como pagamento falho.\n\nO CI executa sintaxe JavaScript (incluindo painel embutido), testes Go, go vet, cross-build linux/arm/v5 e exporta um TAR Docker para importação no RouterOS. O artefato temporário fica no GitHub Actions por 30 dias; ele não é um servidor de runtime.
+A reconciliação periódica consulta status do Mercado Pago, usa o timestamp real de aprovação para as 24h e reverte créditos em estornos/chargebacks; erros de consulta não são tratados como pagamento falho.
+
+O CI executa sintaxe JavaScript (incluindo painel embutido), testes Go, go vet, cross-build linux/arm/v5 e exporta um TAR Docker para importação no RouterOS. O artefato temporário fica no GitHub Actions por 30 dias; ele não é um servidor de runtime.
 
 ## Build
 
