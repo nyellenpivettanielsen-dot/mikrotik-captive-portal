@@ -1,103 +1,64 @@
+# MikroTik Hotspot Pix — E50UG (RouterOS v7)
 
----
+Projeto baseado no template visual Uvatis, adaptado como plano de desenvolvimento para o MikroTik E50UG (hEX Refresh).
 
-### 📜 **README.md**
+## Requisitos definidos
 
-# 🎛️ MikroTik Captive Portal Template - Uvatis  
+- Equipamento: MikroTik E50UG, RouterOS v7.
+- Hospedagem do portal: NAND interna (128 MB), sem USB, VPS, PHP ou banco externo.
+- Velocidade: sem limite configurado pelo projeto.
+- Plano: R$ 15,00 por 24 horas corridas, sujeito à implementação do mecanismo de expiração.
+- Até 3 dispositivos simultâneos por usuário.
+- Trial pretendido: 10 minutos, sujeito à validação de reincidência e ao desenho de autenticação.
+- Pagamento: Pix Mercado Pago.
+- Repositório: código e versionamento; não é dependência do serviço em produção.
 
-This repository contains a **responsive captive portal template** for **MikroTik routers**, designed for seamless user authentication and Wi-Fi access control. The template is customizable and compatible with MikroTik's built-in hotspot system.  
+## Estado técnico — leia antes de instalar
 
-## 📸 Preview  
+Este repositório está em desenvolvimento. **Ainda não é um sistema de cobrança pronto para produção.**
 
-![Captive Portal Preview](./hotspot_screenshot.png)  
+O RouterOS nativo pode hospedar arquivos, executar scripts, chamar serviços HTTPS com `/tool fetch` e administrar usuários Hotspot. Porém, ele não oferece um backend HTTP de aplicação para receber formulários arbitrários do portal, manter sessões de pagamento e devolver respostas dinâmicas. A REST API do RouterOS também não deve ser chamada diretamente pelo JavaScript público: isso exigiria expor credenciais administrativas no navegador, e a documentação informa que a REST API não fornece CORS/preflight para esse uso.
 
-## 🚀 Features  
+Por isso, o fluxo integral automático — cliente gera Pix, recebe QR Code, o roteador consulta a aprovação e libera o usuário — **não pode ser considerado seguro e implementado apenas com HTML/JS público + RouterOS nativo**, sem uma camada autenticada de execução. Não colocaremos Access Token do Mercado Pago nem credenciais REST no portal.
 
-✅ Modern and responsive design  
-✅ Customizable login page  
-✅ MikroTik hotspot compatibility  
-✅ Supports username/password or voucher-based authentication  
+A opção sem backend externo pode manter o roteador como único host, mas exige um mecanismo de acionamento seguro ainda a ser validado no equipamento. Até lá, os arquivos de configuração deste repositório são uma base controlada, não uma instalação automática de pagamentos.
 
-## 📥 Installation  
+## Estrutura
 
-1. **Download the template**:  
-   ```sh
-   git clone https://github.com/Uvatis/mikrotik-captive-portal.git
-   cd mikrotik-captive-portal
-   ```
+- `docs/FEASIBILITY.md`: limites, decisões e arquitetura.
+- `routeros/00-preflight.rsc`: diagnóstico somente leitura.
+- `routeros/01-hotspot-profile.rsc`: criação idempotente do perfil de 3 sessões, sem limite de banda.
+- `config/config.example.rsc`: exemplo sem credenciais reais.
 
-2. **Upload the files** to the MikroTik router (`hotspot` directory) via FTP, Winbox, or SCP.
+## Antes de executar
 
-3. **Set the portal path** in the MikroTik terminal:
-   ```sh
-   /ip hotspot profile set [profile-name] html-directory=mikrotik-captive-portal
-   ```
+1. Faça backup em Winbox ou execute `/export file=before-hotspot-pix`.
+2. Confirme RouterOS v7 e espaço livre com `/system resource print`.
+3. Leia os comentários dos scripts.
+4. Execute primeiro apenas `routeros/00-preflight.rsc`.
+5. Não habilite REST/HTTP para a rede de clientes.
+6. Nunca comite tokens, senhas, dados de clientes ou exports completos do roteador.
 
-4. Restart the hotspot service:
-   ```sh
-   /ip hotspot disable [hotspot-name]
-   /ip hotspot enable [hotspot-name]
-   ```
+## Semântica de 24 horas
 
-5. The captive portal should now be active.
+`session-timeout=1d` encerra uma sessão após 24 horas; não representa, por si só, expiração de uma assinatura a partir do instante do pagamento. `limit-uptime=1d` mede tempo acumulado de utilização e também não equivale a 24 horas corridas. O mecanismo definitivo precisa guardar e validar um vencimento absoluto, com tratamento de fuso horário, reinicialização e persistência.
 
-## 🛠️ Customization
+## Segurança
 
-- Modify `login.html` to customize the design and branding.
-- Edit `login.css` for style adjustments.
-- Adapt `login.js` to implement custom authentication logic.
+- Troque qualquer senha que tenha sido compartilhada em conversas ou repositórios.
+- Use HTTPS com certificado confiável para qualquer serviço de administração.
+- Mantenha Winbox/SSH/REST restritos à LAN administrativa ou VPN.
+- Não exponha a REST API ao Wi-Fi de clientes.
+- Use credenciais de produção do Mercado Pago somente em armazenamento protegido no roteador, nunca em HTML, JavaScript ou GitHub.
+- Teste em ambiente isolado antes de ativar pagamentos reais.
 
-## 📄 License
+## Referências
 
-This project is licensed under the **MIT** license.
+- [RouterOS REST API](https://manual.mikrotik.com/docs/developer-guides/rest-api/)
+- [RouterOS Scripting](https://manual.mikrotik.com/docs/developer-guides/scripting/)
+- [RouterOS Fetch](https://manual.mikrotik.com/docs/cli-reference/tool/fetch/)
+- [Template original Uvatis](https://github.com/Uvatis/mikrotik-captive-portal)
 
----
+## Status
 
-## 🇫🇷 Template de portail captif MikroTik - Uvatis
-
-Ce dépôt contient un **template de portail captif moderne et responsive** pour les **routeurs MikroTik**, conçu pour une authentification fluide des utilisateurs et un contrôle d’accès Wi-Fi. Il est personnalisable et compatible avec le système hotspot intégré de MikroTik.
-
-## 📸 Aperçu
-
-![Aperçu du portail captif](./hotspot_screenshot.png)
-
-## 🚀 Fonctionnalités
-
-✅ Design moderne et responsive  
-✅ Page de connexion personnalisable  
-✅ Compatible avec le hotspot MikroTik  
-✅ Prise en charge de l’authentification par identifiant/mot de passe ou via des tickets
-
-## 📥 Installation
-
-1. **Télécharger le template** :
-   ```sh
-   git clone https://github.com/Uvatis/mikrotik-captive-portal.git
-   cd mikrotik-captive-portal
-   ```
-
-2. **Transférer les fichiers** sur le routeur MikroTik (dossier `hotspot`) via FTP, Winbox ou SCP.
-
-3. **Définir le chemin du portail** dans le terminal MikroTik :
-   ```sh
-   /ip hotspot profile set [nom-du-profil] html-directory=mikrotik-captive-portal
-   ```
-
-4. Redémarrer le service hotspot :
-   ```sh
-   /ip hotspot disable [nom-du-hotspot]
-   /ip hotspot enable [nom-du-hotspot]
-   ```
-
-5. Le portail captif est maintenant actif.
-
-## 🛠️ Personnalisation
-
-- Modifier `login.html` pour personnaliser le design et le branding.
-- Éditer `login.css` pour ajuster le style.
-- Adapter `login.js` pour ajouter une logique d’authentification spécifique.
-
-## 📄 Licence
-
-Ce projet est sous licence **MIT**.
-
+Fundação de documentação e configuração inicial. Não instalar como solução de cobrança em produção.
