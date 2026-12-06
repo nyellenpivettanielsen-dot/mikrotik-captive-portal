@@ -514,7 +514,13 @@ func (a *app) providerCheckDue(o order, now time.Time) bool {
 }
 
 func (a *app) markProviderChecked(id string, at time.Time) {
+	if a.providerChecks == nil { a.providerChecks = make(map[string]time.Time) }
 	a.providerChecks[id] = at
+	if len(a.providerChecks) > 10000 {
+		for key, checkedAt := range a.providerChecks {
+			if at.Sub(checkedAt) > 30*24*time.Hour { delete(a.providerChecks, key) }
+		}
+	}
 }
 
 func normalizePhone(s string) string {
