@@ -32,6 +32,12 @@ func (a *app) adminStatus(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"não foi possível validar a conta Mercado Pago"})
 		return
 	}
+	if a.store.getMPAccountID() != account.ID {
+		if err := a.store.setMPAccountID(account.ID); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível salvar a identificação da conta"})
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"configured": true,
 		"account_id": account.ID,
@@ -72,7 +78,7 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível proteger a credencial"})
 		return
 	}
-	if err := a.store.setMPTokenCipher(encrypted); err != nil {
+	if err := a.store.setMPTokenInfo(encrypted, account.ID); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível salvar a credencial"})
 		return
 	}
