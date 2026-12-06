@@ -1,4 +1,4 @@
-# Configura o limite de Trial em perfil Hotspot EXISTENTE.
+# Configura Trial no perfil Hotspot existente, preservando os métodos de login atuais.
 # Antes de executar, substitua hsprof1 pelo nome confirmado em /ip hotspot profile print.
 # Não altera login-by, servidores, firewall ou usuários.
 
@@ -7,6 +7,14 @@
 :if ([:len $pids] = 0) do={ :error ("Perfil Hotspot nao encontrado: " . $hsProfile) }
 :local pid [:pick $pids 0]
 /ip hotspot profile set $pid trial-uptime-limit=10m trial-uptime-reset=1d
+:local loginBy [/ip hotspot profile get $pid login-by]
+:if ([:find $loginBy "trial"] = nil) do={
+    :if ([:len $loginBy] = 0) do={
+        /ip hotspot profile set $pid login-by=trial
+    } else={
+        /ip hotspot profile set $pid login-by=($loginBy . ",trial")
+    }
+}
 :put ("Trial configurado em " . $hsProfile . ": 10m; reset 1d.")
-:put "Habilite o metodo trial em login-by manualmente, preservando os metodos existentes."
+:put ("Metodos de login preservados e Trial habilitado: " . [/ip hotspot profile get $pid login-by])
 :put "O Trial nativo inicia ao clicar no link de Trial, nao quando o cliente solicita um Pix."
