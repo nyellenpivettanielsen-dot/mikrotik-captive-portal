@@ -50,6 +50,7 @@ type mpCreateResponse struct {
 type mpStatusResponse struct {
 	ID int64 `json:"id"`
 	Status string `json:"status"`
+	DateApproved string `json:"date_approved"`
 	ExternalReference string `json:"external_reference"`
 	TransactionAmount float64 `json:"transaction_amount"`
 	CurrencyID string `json:"currency_id"`
@@ -178,25 +179,25 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	return o, nil
 }
 
-func (p *paymentClient) status(ctx context.Context, providerID, token, expectedReference string, expectedAmount int64) (string, error) {
-	if token == "" { return "", fmt.Errorf("payment credential unavailable") }
+func (p *paymentClient) status(ctx context.Context, providerID, token, expectedReference string, expectedAmount int64) (string, time.Time, error) {
+	if token == "" { return "", time.Time{}, fmt.Errorf("payment credential unavailable") }
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.baseURLValue()+"/v1/payments/"+providerID, nil)
-	if err != nil { return "", err }
+	if err != nil { return "", time.Time{}, err }
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := p.http.Do(req)
-	if err != nil { return "", err }
+	if err != nil { return "", time.Time{}, err }
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("Mercado Pago status returned HTTP %d", resp.StatusCode)
+		return "", time.Time{}, fmt.Errorf("Mercado Pago status returned HTTP %d", resp.StatusCode)
 	}
 	var result mpStatusResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&result); err != nil { return "", err }
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&result); err != nil { return "", time.Time{}, err }
 	expectedID, parseErr := strconv.ParseInt(providerID, 10, 64)
 	if parseErr != nil || result.ID != expectedID || result.ExternalReference != expectedReference ||
 		result.CurrencyID != "BRL" || int64(result.TransactionAmount*100+0.5) != expectedAmount {
-		return "", fmt.Errorf("Mercado Pago payment identity or amount did not match the local order")
+		return "", time.Time{}, fmt.Errorf("Mercado Pago payment identity or amount did not match the local order")
 	}
-	return normalizeStatus(result.Status), nil
+	return normalizeStatus(result.Status), parseApprovalTime(result.DateApproved, time.Time{}), nil
 }
 
 
