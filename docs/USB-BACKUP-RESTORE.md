@@ -21,7 +21,7 @@ O USB contém arquivos sensíveis. Guarde-o fisicamente protegido. O backup bin�
 2. Confirmar o prefixo persistente (flash/ ou raiz).
 3. Editar no template o nome do USB, o rótulo e uma senha forte de backup.
 4. Executar manualmente e conferir se todos os diretórios foram copiados.
-5. Guardar a DATA_ENCRYPTION_KEY e senhas de recuperação em local seguro separado. O backup binário contém envlists criptografados pelo backup; sem a senha de backup não restaura.
+5. Apagar do RouterOS as cópias editadas dos templates 06, 10 e 18 após execução, pois podem conter senhas. Guardar a DATA_ENCRYPTION_KEY e senhas de recuperação em local seguro separado. O backup binário contém envlists criptografados pelo backup; sem a senha de backup não restaura.
 
 ## Restauração — mesmo E50UG
 
