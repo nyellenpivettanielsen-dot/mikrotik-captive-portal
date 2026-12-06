@@ -36,7 +36,7 @@ A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é 
 
 ## Portal e API
 
-O portal e a API precisam de HTTPS confiável nos dispositivos dos clientes. Certificados autoassinados não são adequados para um Hotspot público. O domínio e os nomes DNS precisam corresponder aos certificados e ser definidos após conhecer a topologia e o domínio disponível.
+O portal e a API usam o hostname IP Cloud do próprio MikroTik e certificado público Let's Encrypt obtido via ACME DNS-01 no RouterOS. O login.html injeta $(hostname) na URL da API; a origem CORS é PORTAL_ORIGIN=https://<dns-name>. O certificado público é exportado para o Container e renovado via scheduler. A CA interna separada continua protegendo RouterOS REST.
 
 A API deve ser acessível aos clientes apenas na porta encaminhada para o Container. A VETH não deve ser exposta diretamente à WAN.
 
