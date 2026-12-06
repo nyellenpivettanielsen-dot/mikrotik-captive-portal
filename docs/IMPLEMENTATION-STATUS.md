@@ -33,7 +33,7 @@
 - Resposta pública inclui QR Code/copia e cola, sem expor Access Token.
 - CORS por origem exata, limite básico por IP, armazenamento JSON local atômico.
 - Dockerfile multi-stage com imagem final scratch.
-- Ainda sem integração Hotspot/provisionamento, validade de 24h, renovação ou painel de troca de token; não instalar em produção.
+- Cliente REST TLS para provisionar usuários Hotspot, renovar prazo absoluto de 24h e desabilitar/desconectar sessões vencidas; ainda não homologado no E50UG físico.\n- Senhas de cliente cifradas em repouso com AES-256-GCM; senha e token não retornam ao browser.\n- Usuários já existentes no RouterOS sem conta correspondente no armazenamento local são recusados para migração administrativa.\n- Painel de troca de conta Mercado Pago continua pendente; não instalar em produção.
 
 ## Não implementado / não validado
 - Criação de cobrança Pix iniciada pelo cliente no portal.
