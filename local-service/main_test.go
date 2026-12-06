@@ -2,9 +2,14 @@ package main
 
 import (
 	"encoding/json"
+	"context"
+	"time"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -69,6 +74,57 @@ func TestFileStorePersistsOrder(t *testing.T) {
 	got, err := s2.get(o.PublicID)
 	if err != nil { t.Fatal(err) }
 	if got.ProviderID != o.ProviderID || got.Status != o.Status { t.Fatalf("unexpected persisted order: %+v", got) }
+}
+
+func TestFileStorePersistsAccountAndSettings(t *testing.T) {
+	path:=filepath.Join(t.TempDir(),"db","state.json")
+	s,err:=newFileStore(path)
+	if err!=nil { t.Fatal(err) }
+	expiry:=time.Now().UTC().Add(24*time.Hour).Truncate(time.Second)
+	if err:=s.putAccount(account{Phone:"51999998888",PasswordCipher:"cipher",ExpiresAt:expiry}); err!=nil { t.Fatal(err) }
+	if err:=s.putSetting("mp_access_token_cipher","encrypted-token"); err!=nil { t.Fatal(err) }
+	s2,err:=newFileStore(path)
+	if err!=nil { t.Fatal(err) }
+	a,ok:=s2.getAccount("51999998888")
+	if !ok || a.PasswordCipher!="cipher" || !a.ExpiresAt.Equal(expiry) { t.Fatalf("unexpected account: %+v",a) }
+	if v,ok:=s2.getSetting("mp_access_token_cipher"); !ok || v!="encrypted-token" { t.Fatal("encrypted setting did not persist") }
+}
+
+func TestRouterOSRESTUpsertAndExpiryCalls(t *testing.T) {
+	var deleted bool
+	server:=httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
+		user,pass,ok:=r.BasicAuth()
+		if !ok || user!="svc" || pass!="secret" { http.Error(w,"unauthorized",http.StatusUnauthorized); return }
+		switch {
+		case r.Method==http.MethodGet && strings.HasPrefix(r.URL.Path,"/ip/hotspot/user"):
+			w.Header().Set("Content-Type","application/json")
+			_,_=w.Write([]byte("[]"))
+		case r.Method==http.MethodPut && r.URL.Path=="/ip/hotspot/user":
+			w.Header().Set("Content-Type","application/json")
+			_,_=w.Write([]byte("{\".id\":\"*A1\"}"))
+		case r.Method==http.MethodPatch && r.URL.Path=="/ip/hotspot/user/*A1":
+			w.WriteHeader(http.StatusOK)
+		case r.Method==http.MethodGet && strings.HasPrefix(r.URL.Path,"/ip/hotspot/active"):
+			w.Header().Set("Content-Type","application/json")
+			_,_=w.Write([]byte("[{\".id\":\"*B2\"}]"))
+		case r.Method==http.MethodDelete && r.URL.Path=="/ip/hotspot/active/*B2":
+			deleted=true
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(w,"unexpected route",http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+	cert:=pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:server.Certificate().Raw})
+	caPath:=filepath.Join(t.TempDir(),"router-ca.pem")
+	if err:=os.WriteFile(caPath,cert,0600); err!=nil { t.Fatal(err) }
+	client,err:=newRouterOSClient(server.URL,"svc","secret",caPath)
+	if err!=nil { t.Fatal(err) }
+	id,err:=client.upsertUser(context.Background(),"51999998888","pass","plano-24h","test", "")
+	if err!=nil { t.Fatal(err) }
+	if id!="*A1" { t.Fatalf("unexpected RouterOS user ID: %s",id) }
+	if err:=client.disableAndDisconnect(context.Background(),"51999998888",id); err!=nil { t.Fatal(err) }
+	if !deleted { t.Fatal("active session was not deleted") }
 }
 
 func TestCORSAllowsOnlyConfiguredOrigin(t *testing.T) {
