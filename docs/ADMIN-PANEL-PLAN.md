@@ -1,39 +1,41 @@
-# Especificação do painel administrativo Mercado Pago
-
-## Objetivo
-
-Permitir que o administrador altere a conta Mercado Pago usada pelo serviço sem editar arquivos do portal, sem colocar Access Token no GitHub e sem reiniciar manualmente o Container.
+# Painel administrativo Mercado Pago — implementação
 
 ## Estado
 
-**Não implementado.** Este documento define requisitos para uma implementação futura; não representa um painel já disponível.
+O painel está implementado no backend local e embutido no binário Go. Rota: /admin. Não é hospedado fora do E50UG.
 
-## Requisitos obrigatórios
+## Proteções
 
-1. A interface administrativa deve ficar em hostname/rota própria e ser acessível somente pela rede administrativa, nunca pela rede Hotspot de clientes ou WAN.
-2. HTTPS com certificado confiável é obrigatório.
-3. Autenticação administrativa separada das contas de clientes; senha longa, proteção contra tentativas repetidas, sessão curta e encerramento explícito.
-4. Não usar a conta REST RouterOS nem o login do Hotspot como credencial do painel.
-5. Access Token deve ser enviado somente por HTTPS ao backend, nunca devolvido ao navegador, exibido novamente, escrito em logs ou armazenado em texto puro.
-6. Persistir o token cifrado com chave de gestão separada e protegida; definir backup/rotação/recuperação da chave antes da implantação.
-7. Exibir apenas metadados não secretos: ambiente de teste/produção, data da última alteração e, quando suportado pelo Mercado Pago, identificação não sensível da conta.
-8. Registrar auditoria sem conteúdo secreto: administrador, data, ação e resultado.
-9. Validar o token no Mercado Pago antes de ativá-lo.
-10. Não trocar a credencial ativa enquanto existirem cobranças pendentes ou reconciliações necessárias, a menos que o sistema mantenha de forma segura a credencial correta por cobrança.
-11. Ter procedimento de rollback para a credencial anterior, sem registrá-la em logs.
-12. O painel não pode editar preço, vencimento ou status de pagamento enviados pelo browser; esses valores continuam definidos no backend.
+- HTTPS obrigatório, com certificado confiável.
+- Basic Auth; usuário fixo admin e senha configurada por ADMIN_PASSWORD (mínimo 16 caracteres).
+- Allowlist de IP/CIDR configurada por ADMIN_ALLOWED_CIDRS; rede de clientes não deve constar.
+- Rate limit por IP.
+- CSP, X-Frame-Options, no-store e no-referrer.
+- POST exige Origin igual à origem HTTPS do próprio painel.
+- Access Token nunca é retornado ao browser ou escrito em logs.
+- Token é validado diretamente no endpoint Mercado Pago /users/me antes de salvar.
+- Token atual é cifrado com AES-256-GCM no state.json.
 
-## Questões que precisam ser resolvidas antes de codificar
+## Rotas
 
-- Como identificar com segurança o administrador inicial sem credencial padrão embutida.
-- Como restringir a rota ao segmento administrativo quando a topologia real e o IP de gestão forem conhecidos.
-- Como armazenar e recuperar a chave de cifragem do token sem depender de um arquivo de texto no Git.
-- Como lidar com pagamentos pendentes e históricos ao alternar de conta Mercado Pago.
-- Como trocar credencial sem derrubar consultas de pagamentos existentes.
-- Como testar o painel sem usar token real.
+- GET /admin — interface HTML embutida.
+- GET /admin/api/status — valida credencial atual e retorna ID/apelido da conta e preço.
+- POST /admin/api/token — recebe Access Token por HTTPS, valida, cifra e persiste.
 
-## Critério de aceite
+## Troca de credencial e pedidos antigos
 
-O painel só será considerado pronto quando testes comprovarem autenticação, bloqueio de origem não administrativa, TLS, validação do token, ausência do segredo em respostas/logs/arquivos públicos, auditoria, rotação e continuidade de cobranças pendentes.
+Cada pedido guarda a credencial Mercado Pago cifrada e o ID da conta que o criou.
+- Se o token novo pertence à mesma conta, o serviço atualiza atomicamente a credencial cifrada dos pedidos ainda em reconciliação.
+- Se o token novo pertence a outra conta, os pedidos antigos continuam usando a credencial antiga cifrada.
+- Não revogar o token antigo da conta anterior enquanto existirem cobranças ou janela de reconciliação pendentes. Se a conta antiga for encerrada, o serviço pode perder a capacidade de detectar estornos/chargebacks antigos.
 
-**Não implementar um formulário simples que grave Access Token em texto puro, em JavaScript, no JSON público ou em variável acessível ao portal.**
+## Configuração obrigatória
+
+- ADMIN_PASSWORD: senha longa e exclusiva; não colocar no GitHub.
+- ADMIN_ALLOWED_CIDRS: IP /32 ou segmento de gestão dedicado; não incluir a rede Hotspot.
+- DATA_ENCRYPTION_KEY: backup protegido obrigatório. Sem ela, tokens e senhas cifrados não podem ser recuperados.
+- Certificado TLS do painel/API precisa ser confiável nos dispositivos administrativos.
+
+## Validação restante
+
+O painel foi compilado e tem testes de unidade para store e allowlist, mas ainda precisa de teste físico no E50UG: IP real visto pelo Container após NAT, HTTPS, senha, bloqueio fora da allowlist, rotação de token de mesma conta e troca para conta diferente.
