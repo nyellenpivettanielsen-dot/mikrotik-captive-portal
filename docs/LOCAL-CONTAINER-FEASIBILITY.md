@@ -16,6 +16,9 @@ A documentação RouterOS lista o pacote `container` para ARM/ARM64/x86, mas esp
 ## Limite de armazenamento
 A MikroTik recomenda disco externo com desempenho adequado para containers e desaconselha volumes de container no armazenamento interno. Como o requisito atual evita USB e o E50UG tem apenas 128 MB de NAND, a viabilidade real depende do espaço livre observado no aparelho, do tamanho do pacote container, da imagem final e dos arquivos do Hotspot. Não presumir que cabe ou que é seguro gravar na NAND.
 
+## Tamanho do protótipo medido no CI
+A compilação cruzada gerou binário ARM EABI5 estático de aproximadamente 6 MB; o arquivo Docker ARMv5 ficou em aproximadamente 2,6 MB no runner. Isso não inclui pacote Container, root-dir extraído, banco e certificados no roteador. O espaço NAND livre real ainda precisa ser medido.
+
 ## Plano de validação sem risco
 1. Fazer backup/export e recolher o diagnóstico somente leitura em `routeros/00-preflight.rsc`.
 2. Conferir versão RouterOS, arquitetura reportada, pacotes instalados, espaço NAND livre e memória.
