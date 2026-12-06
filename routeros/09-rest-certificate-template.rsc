@@ -19,5 +19,7 @@
 /certificate sign $serverName ca=$caName
 :delay 3s
 /certificate export-certificate $caName file-name=($appRoot . "/certs/router-ca")
+# O Container precisa somente do certificado publico da CA; remova a chave privada exportada.
+/file remove [find where name=($appRoot . "/certs/router-ca.key")]
 
 :put ("CA exportada diretamente para " . $appRoot . "/certs/router-ca.crt.")
