@@ -29,6 +29,9 @@ type mpCreateResponse struct {
 	ID int64 `json:"id"`
 	Status string `json:"status"`
 	DateApproved string `json:"date_approved"`
+	ExternalReference string `json:"external_reference"`
+	TransactionAmount float64 `json:"transaction_amount"`
+	CurrencyID string `json:"currency_id"`
 	PointOfInteraction struct {
 		TransactionData struct {
 			QRCode string `json:"qr_code"`
@@ -148,7 +151,9 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	}
 	var result mpCreateResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1024*1024)).Decode(&result); err != nil { return order{}, err }
-	if result.ID == 0 || result.PointOfInteraction.TransactionData.QRCode == "" {
+	if result.ID == 0 || result.ExternalReference != publicID || result.CurrencyID != "BRL" ||
+		int64(result.TransactionAmount*100+0.5) != p.priceCents ||
+		result.PointOfInteraction.TransactionData.QRCode == "" {
 		return order{}, fmt.Errorf("provider response missing Pix data")
 	}
 	now := time.Now().UTC()
