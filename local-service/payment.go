@@ -18,9 +18,15 @@ import (
 
 const mpBaseURL = "https://api.mercadopago.com"
 
+func (p *paymentClient) baseURLValue() string {
+	if p.baseURL != "" { return strings.TrimRight(p.baseURL, "/") }
+	return mpBaseURL
+}
+
 type paymentClient struct {
 	mu sync.RWMutex
 	token string
+	baseURL string
 	http *http.Client
 	priceCents int64
 }
@@ -196,7 +202,7 @@ func (p *paymentClient) status(ctx context.Context, providerID, token, expectedR
 
 func (p *paymentClient) findByExternalReference(ctx context.Context, reference, token string) (order, bool, error) {
 	if token == "" { return order{}, false, fmt.Errorf("payment credential unavailable") }
-	endpoint := mpBaseURL + "/v1/payments/search?external_reference=" + url.QueryEscape(reference)
+	endpoint := p.baseURLValue() + "/v1/payments/search?external_reference=" + url.QueryEscape(reference)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil { return order{}, false, err }
 	req.Header.Set("Authorization", "Bearer "+token)
