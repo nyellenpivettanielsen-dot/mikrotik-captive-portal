@@ -13,8 +13,7 @@
   var copyButton = document.getElementById("pix-copy-button");
   var activePaymentId = null;
   var polling = false;
-  var pollAttempts = 0;
-  var maxPollAttempts = 120;
+  var pollDeadline = 0;
   function message(text) { result.textContent = text; }
   function request(path, options) {
     return fetch(apiBase + path, options).then(function (response) {
@@ -45,7 +44,7 @@
     }).then(function (payment) {
       if (!payment.id) throw new Error("O serviço não retornou um identificador de cobrança.");
       activePaymentId = payment.id;
-      pollAttempts = 0;
+      pollDeadline = Date.now() + (10 * 60 * 1000);
       copyField.value = payment.qr_code || "";
       qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";
       qrImage.hidden = !payment.qr_code_base64;
@@ -60,13 +59,12 @@
   });
   function pollStatus() {
     if (!activePaymentId || !polling) { polling = false; return; }
-    if (pollAttempts >= maxPollAttempts) {
+    if (Date.now() >= pollDeadline) {
       message("A consulta automática foi pausada após 10 minutos. Não pague novamente sem conferir o status desta cobrança com o administrador.");
       polling = false;
       submit.disabled = false;
       return;
     }
-    pollAttempts += 1;
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
         if (payment.status === "approved" && payment.provisioned) {
