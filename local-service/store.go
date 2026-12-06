@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 var errNotFound = errors.New("not found")
@@ -30,7 +31,7 @@ func newFileStore(path string) (*fileStore,error) {
 func (s *fileStore) put(o order) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	o.UpdatedAt = o.CreatedAt
+	o.UpdatedAt = time.Now().UTC()
 	if old,ok := s.orders[o.PublicID]; ok { o.CreatedAt=old.CreatedAt }
 	s.orders[o.PublicID]=o
 	return s.flush()
