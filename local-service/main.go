@@ -37,6 +37,12 @@ type app struct {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:8443", 2*time.Second)
+		if err != nil { log.Fatal("healthcheck failed") }
+		_ = conn.Close()
+		return
+	}
 	portalOrigin := strings.TrimRight(strings.TrimSpace(os.Getenv("PORTAL_ORIGIN")), "/")
 	if !strings.HasPrefix(portalOrigin, "https://") {
 		log.Fatal("PORTAL_ORIGIN must use HTTPS with a trusted certificate")
