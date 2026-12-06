@@ -1,63 +1,71 @@
 # Plano de testes de aceitação
 
-Executar primeiro em laboratório, com backup do roteador. Não usar pagamentos reais nem ativar em rede pública antes de aprovar todos os testes.
+Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em rede pública antes de aprovar todos os testes.
 
 ## A. Plataforma e recuperação
-- [ ] Confirmar modelo E50UG, RouterOS v7 e arquitetura de CPU.
-- [ ] Registrar espaço NAND livre antes/depois do upload.
-- [ ] Confirmar que o portal abre sem depender de GitHub.
-- [ ] Reiniciar o roteador e verificar persistência de perfis, usuários e dados.
-- [ ] Confirmar sincronização NTP e fuso horário.
-- [ ] Fazer backup e testar procedimento de restauração.
+- [ ] Confirmar modelo E50UG, RouterOS v7 e arquitetura reportada.
+- [ ] Confirmar pacote container compatível com versão e arm32v5.
+- [ ] Registrar espaço NAND livre antes/depois; confirmar imagem cabe sem comprometer RouterOS.
+- [ ] Confirmar que o portal abre sem depender do GitHub.
+- [ ] Confirmar persistência do root-dir após reboot.
+- [ ] Confirmar NTP, relógio e fuso.
+- [ ] Testar backup/restauração do banco JSON e da chave AES juntos.
 
-## B. Autenticação Hotspot
-- [ ] Testar login CHAP e PAP conforme métodos configurados.
-- [ ] Testar senha incorreta e mensagens de erro.
-- [ ] Testar redirecionamento para a URL original.
-- [ ] Confirmar que arquivos CSS e md5.js são carregados localmente.
-- [ ] Confirmar que a REST API, Winbox e SSH não são acessíveis pela rede de clientes.
+## B. Portal e autenticação
+- [ ] Testar login CHAP e redirecionamento.
+- [ ] Confirmar normalização do telefone em dígitos.
+- [ ] Testar senha incorreta e mensagens.
+- [ ] Confirmar arquivos JS/CSS locais.
+- [ ] Confirmar que o botão Pix fica desativado sem URL configurada.
+- [ ] Confirmar que REST/Winbox/SSH não são acessíveis pela rede de clientes.
 
 ## C. Trial
 - [ ] Confirmar trial-uptime-limit=10m e trial-uptime-reset=1d.
-- [ ] Confirmar que login-by mantém os métodos preexistentes e inclui trial.
-- [ ] Testar consumo até 10 minutos e desconexão.
-- [ ] Tentar novo Trial no mesmo MAC antes de 24h.
-- [ ] Repetir com MAC aleatório habilitado e documentar comportamento.
-- [ ] Confirmar que Trial é iniciado pelo link, não presumir que começa ao solicitar Pix.
+- [ ] Preservar métodos existentes de login ao incluir trial.
+- [ ] Testar desconexão aos 10 minutos e reincidência por MAC.
+- [ ] Testar MAC randomization.
+- [ ] Confirmar que Trial é independente do fluxo de pagamento.
 
 ## D. Limite de aparelhos
-- [ ] Criar usuário de teste com shared-users=3.
-- [ ] Conectar primeiro, segundo e terceiro dispositivos simultaneamente.
-- [ ] Confirmar que o quarto login é rejeitado.
-- [ ] Desconectar um aparelho e confirmar que uma vaga é liberada.
-- [ ] Verificar Hotspot Active, Hosts e DHCP Leases; comparar MAC/hostname.
+- [ ] Conectar 1, 2 e 3 dispositivos com a mesma conta.
+- [ ] Confirmar rejeição do quarto login.
+- [ ] Desconectar um aparelho e confirmar liberação da vaga.
+- [ ] Verificar Hotspot Active, Hosts e DHCP Leases.
 
-## E. Validade e renovação (bloqueado até implementação)
-- [ ] Confirmar vencimento absoluto de 24h a partir da aprovação.
-- [ ] Confirmar bloqueio e desconexão ao vencer, mesmo com sessão ativa.
-- [ ] Confirmar que reboot não estende nem apaga vencimento.
-- [ ] Renovar antes do vencimento e confirmar soma de 24h ao vencimento existente.
-- [ ] Renovar depois do vencimento e confirmar novo prazo de 24h.
-- [ ] Repetir callback/polling e confirmar provisionamento idempotente (sem duplicar prazo).
-- [ ] Testar relógio atrasado, NTP indisponível e mudança de fuso.
+## E. Pix e provisionamento
+- [ ] Usar somente credenciais de teste Mercado Pago.
+- [ ] Confirmar valor R$ 15,00 e expiração da cobrança.
+- [ ] Conferir QR Code e copia e cola.
+- [ ] Confirmar Access Token ausente do browser, portal e Git.
+- [ ] Confirmar que origem CORS diferente é rejeitada.
+- [ ] Confirmar que status é consultado no Mercado Pago, não aceito do browser.
+- [ ] Confirmar criação do usuário Hotspot só após aprovação.
+- [ ] Confirmar perfil plano-24h e shared-users=3.
+- [ ] Confirmar que usuário preexistente sem conta local é recusado.
+- [ ] Confirmar senha cifrada no arquivo local e não retornada na API.
+- [ ] Repetir consulta/polling e confirmar que o prazo não é somado duas vezes.
+- [ ] Testar pagamento pendente, aprovado, rejeitado, expirado e falha HTTP.
+- [ ] Testar falha RouterOS após aprovação e recuperação pelo worker.
 
-## F. Serviço local e Mercado Pago (protótipo, não homologado)
-- [ ] Confirmar imagem e binário linux/arm/v5 e tamanho final.\n- [ ] Confirmar que a API rejeita origem CORS diferente da origem configurada.\n- [ ] Confirmar que o portal não contém token nem credencial administrativa.\n- [ ] Confirmar que o botão Pix permanece desativado quando a URL da API estiver vazia.\n- [ ] Confirmar que o status aprovado não libera usuário enquanto provisionamento não estiver concluído.\n- [ ] Criar cobrança Pix em credenciais de teste.
-- [ ] Conferir valor e descrição no Mercado Pago.
-- [ ] Exibir QR Code e copia e cola sem expor Access Token.
-- [ ] Confirmar pagamento consultando API diretamente pelo componente confiável.
-- [ ] Rejeitar status forjado pelo navegador.
-- [ ] Testar pagamento pendente, aprovado, cancelado, expirado e erro HTTP.
-- [ ] Confirmar que um pagamento só libera o usuário uma vez.
-- [ ] Trocar credenciais no painel e confirmar que segredo não aparece em HTML, JS, URL, logs ou Git.
+## F. Validade e renovação
+- [ ] Confirmar vencimento absoluto em 24h desde a aprovação.
+- [ ] Renovar antes do vencimento: somar 24h ao vencimento atual.
+- [ ] Renovar depois do vencimento: iniciar 24h a partir da nova aprovação.
+- [ ] Confirmar desativação e remoção de sessões ao vencer.
+- [ ] Reiniciar container/roteador e confirmar que vencimento não é perdido.
+- [ ] Testar NTP indisponível e relógio incorreto.
+- [ ] Testar duas tentativas simultâneas para o mesmo telefone.
+- [ ] Testar que a senha errada não renova a conta.
 
 ## G. Segurança e operação
-- [ ] Confirmar que o Access Token não está no repositório, portal ou export.
-- [ ] Confirmar firewall restrito à rede administrativa.
-- [ ] Confirmar HTTPS com validação de certificado para APIs externas e administração.
-- [ ] Confirmar que falha do GitHub não interrompe Hotspot.
-- [ ] Confirmar logs sem dados sensíveis e sem escrita excessiva na NAND.
+- [ ] Restringir REST por HTTPS, certificado, IP do container e firewall.
+- [ ] Confirmar usuário REST sem grupo full e sem acesso Winbox/SSH.
+- [ ] Confirmar que Access Token e senha REST não aparecem em logs/HTML/JS/Git.
+- [ ] Confirmar backup seguro da chave AES e do banco.
+- [ ] Confirmar retenção e ausência de escrita excessiva na NAND.
+- [ ] Testar falha de internet, Mercado Pago, DNS e reinício do serviço.
+- [ ] Testar estorno/chargeback (ainda não implementado; bloqueio para produção).
 - [ ] Documentar rollback.
 
 ## Critério de liberação
-O sistema só pode ser considerado pronto quando todos os testes aplicáveis estiverem aprovados e os itens bloqueados por arquitetura tiverem uma solução aprovada. Atualmente, os grupos E e F não estão implementados.
+Todos os testes devem passar. A versão atual ainda não está aprovada para produção; painel administrativo, estorno/chargeback, retenção e homologação física permanecem bloqueios.
