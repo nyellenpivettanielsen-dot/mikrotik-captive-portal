@@ -27,8 +27,14 @@
 /ip dhcp-client print detail
 :put "=== ROUTES ==="
 /ip route print detail
+:put "=== DHCP SERVER / POOLS / NETWORKS ==="
+/ip dhcp-server print detail
+/ip pool print detail
+/ip dhcp-server network print detail
 :put "=== DNS ==="
 /ip dns print
+:put "=== DNS STATIC ==="
+/ip dns static print detail
 
 :put "=== IP SERVICES (RESTRICTIONS) ==="
 /ip service print detail
