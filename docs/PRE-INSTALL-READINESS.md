@@ -2,9 +2,9 @@
 
 ## Objetivo
 
-Deixar o projeto revisado e pronto para uma instalação controlada, sem alterar o MikroTik até que a topologia, o espaço disponível e o plano de recuperação estejam confirmados.
+Preparar o E50UG para receber a internet do provedor, controlar o Hotspot, executar o serviço Pix local e distribuir a rede pelo roteador Wi-Fi em modo AP/Bridge. Portal, backend e dados ficam no MikroTik; USB é somente backup. O Mercado Pago é o provedor financeiro externo acessado por HTTPS.
 
-**Estado atual: experimental. Não aceitar pagamentos reais e não habilitar Container em produção.** O CI compila o serviço, mas isso não comprova funcionamento no E50UG físico.
+**Estado: protótipo de código; não instalado nem homologado no aparelho físico. Não aceitar pagamentos reais.**
 
 ## Topologia desejada
 
@@ -12,81 +12,86 @@ Deixar o projeto revisado e pronto para uma instalação controlada, sem alterar
 Internet Ethernet do provedor
           |
           v
-MikroTik E50UG (roteamento, DHCP, firewall e Hotspot)
+MikroTik E50UG (WAN, DHCP/DNS, firewall, Hotspot, Pix Container)
           |
-          | LAN
           v
-Roteador Wi-Fi em modo Access Point / Bridge
+Roteador Wi-Fi em Access Point / Bridge
           |
           v
 Celulares e notebooks dos clientes
 ```
 
-A porta WAN e a porta LAN não devem ser presumidas. Primeiro inspecionar membros da bridge, listas de interfaces, cliente DHCP, rotas e endereços. O cabo do provedor pode exigir DHCP, PPPoE, IP estático ou vínculo de MAC; confirmar com o provedor antes de configurar a WAN.
+O cabo do provedor pode entrar na ether1 (PoE IN), mas não presumir WAN/LAN. Confirmar DHCP, PPPoE, IP estático, VLAN ou vínculo de MAC com o provedor. O Wi-Fi deve ter DHCP/NAT próprios desligados.
 
-O roteador Wi-Fi deve atuar como ponto de acesso: DHCP e NAT próprios desligados, salvo se houver uma decisão de arquitetura diferente. Os clientes precisam receber IP/gateway/DNS do MikroTik e atravessar o Hotspot.
+## Diagnóstico conhecido
 
-## O que pode ser preparado no GitHub antes de ligar o Wi-Fi
+- E50UG / hEX Refresh.
+- RouterOS 7.20.8 Long-term.
+- 512 MB RAM; 128 MB NAND; cerca de 104,4 MB livres no preflight anterior.
+- CPU EN7562CT; imagem Container linux/arm/v5.
+- Container ainda não instalado.
+- device-mode anterior era home: Hotspot, Container e Scheduler precisam ser habilitados explicitamente.
+- NTP client estava desabilitado.
+- Não havia servidor Hotspot configurado.
+- Arquivos Hotspot preexistentes devem ser preservados antes de substituição.
+- API, API-SSL, FTP, Telnet, WWW e outros serviços estavam habilitados; precisam de endurecimento sem perder WinBox.
 
-- Revisão do portal, dos scripts e do serviço.
-- Testes automatizados, análise estática e build ARMv5.
-- Documentação de topologia, instalação, backup e rollback.
-- Plano de testes de login, Trial, três sessões, cobrança de teste, renovação e vencimento.
-- Revisão de segredos, TLS, CORS, permissões REST e limites de armazenamento.
-- Configuração do portal com checkout desativado até homologação.
+## O que já foi desenvolvido no GitHub
 
-## O que depende de informações do roteador
+- Portal em português, login CHAP, cadastro/renovação e checkout Pix.
+- Serviço Go ARMv5 local, QR/copia e cola, consulta server-side, provisionamento REST e vencimento absoluto.
+- Ledger de créditos de 24h e reconciliação periódica de reembolso/chargeback.
+- Painel /admin para validar e trocar Access Token, protegido por HTTPS, senha e allowlist de IP.
+- Rotação de token consciente da conta: pedidos da mesma conta são atualizados; pedidos de outra conta mantêm token anterior cifrado.
+- Preflight somente leitura ampliado.
+- Templates RouterOS 01–15 para perfil, Trial, device-mode, VETH/NAT, REST, NTP, IP Cloud ACME, HTTPS e refresh do certificado.
+- Modelo de backup criptografado para USB.
 
-- Escolha efetiva de WAN/LAN e bridge.
-- Endereçamento da LAN, DHCP, DNS, NAT e firewall.
-- Tipo de autenticação WAN e eventual VLAN/PPPoE/MAC binding do provedor.
-- Nome e perfil do Hotspot existentes, arquivos atuais e métodos de login.
-- IP/hostname, certificados e caminho HTTPS entre clientes, serviço local e RouterOS.
-- IP da VETH e regras mínimas para o container alcançar RouterOS REST e Mercado Pago.
+## O que ainda depende do aparelho
 
-Não executar scripts de rede genéricos antes de recolher essas informações. O E50UG já tinha configuração de fábrica parcialmente ativa e arquivos Hotspot existentes no diagnóstico anterior.
+1. Inspecionar ether ports, bridge ports, interface lists, DHCP client, rotas, DNS, firewall, serviços, discos e arquivos.
+2. Confirmar nome e membros da lista WAN, IP LAN e prefixo NAND persistente (se existir pasta flash, arquivos de execução devem ficar dentro dela).
+3. Confirmar pacote Container exato para RouterOS 7.20.8 e medir espaço após extração.
+4. Habilitar hotspot=yes, container=yes e scheduler=yes em device-mode, com backup e confirmação física em até 5 minutos.
+5. Emitir certificado público IP Cloud/ACME e testar exportação para o Container.
+6. Configurar VETH e NAT sem conflito, REST TLS, usuário REST e allowlist administrativa.
+7. Testar backup e restauração no USB real.
 
-## Bloqueio de armazenamento / Container
+## Limite de armazenamento
 
-O diagnóstico anterior encontrou aproximadamente 104,4 MB livres de 128 MB NAND, 512 MB RAM, RouterOS 7.20.8, arquitetura ARM/EN7562CT, sem pacote Container instalado e sem VETH. A documentação MikroTik recomenda armazenamento externo para containers e desaconselha volumes na NAND interna.
+A MikroTik recomenda armazenamento externo para volumes Container e desaconselha NAND interna. O requisito deste projeto é manter runtime e dados na NAND e USB somente para backup; isso é uma exceção e traz risco de desgaste. O preflight anterior encontrou cerca de 104,4 MB livres, mas a instalação só pode avançar após medir pacote, extração e margem para atualizações. RouterOS pode manter escrita em cache por até cerca de 40 segundos; perda abrupta de energia pode corromper arquivos. Alimentação estável/UPS é recomendada.
 
-Portanto, não basta a imagem ARMv5 compilar. Antes de instalar, medir:
-1. tamanho do pacote Container compatível com RouterOS 7.20.8;
-2. tamanho da imagem e do root-dir extraído;
-3. espaço que precisa permanecer livre para atualizações, logs e operação normal;
-4. persistência e escrita do volume;
-5. procedimento de recuperação caso o container não inicie.
+Se não houver espaço seguro, parar. Não mover os dados para USB sem nova autorização.
 
-Se não houver margem segura, parar. Não forçar instalação na NAND. O requisito "sem USB e sem VPS" pode não ser viável para o serviço Pix neste hardware.
+## HTTPS local
 
-## Segurança mínima antes do checkout
+O RouterOS pode emitir certificado público Let's Encrypt para o hostname IP Cloud via DNS-01. O mesmo hostname é usado pelo Hotspot e pela API local na porta 8443. A URL da API é injetada pelo login.html usando o hostname Hotspot. A CA interna separada protege a conexão Container → RouterOS REST.
 
-- Portal e API exclusivamente HTTPS com certificado confiável para os clientes.
-- Access Token Mercado Pago somente no ambiente protegido do serviço.
-- REST com usuário dedicado, certificado validado, origem /32 e firewall; nunca usar o administrador principal.
-- Não expor Winbox, SSH, API ou REST à rede de clientes nem à WAN.
-- Não colocar senha, token, CPF, telefone ou export com dados reais no GitHub.
-- Usar credenciais de teste do Mercado Pago até completar a homologação.
-- Proteger em conjunto o arquivo de dados e a chave AES; perder a chave impede recuperar as senhas cifradas.
-- O serviço atual ainda não tem painel administrativo para trocar a conta Mercado Pago.
+## Segurança
 
-## Teste local antes do roteador Wi-Fi
+- Access Token Mercado Pago somente no backend; nunca no JavaScript ou GitHub.
+- REST RouterOS com usuário dedicado, HTTPS, certificado validado e origem /32.
+- O grupo REST precisa de write amplo; firewall e address /32 reduzem exposição, mas não criam privilégio por menu.
+- WinBox/SSH devem ser limitados à rede administrativa depois de identificar a porta/IP de gestão.
+- Não expor WinBox, SSH, API, REST ou painel admin à rede pública Hotspot.
+- Usar credenciais de teste Mercado Pago até completar homologação.
+- Backup deve incluir backup RouterOS criptografado, state.json, certificados/chaves e cópia segura da DATA_ENCRYPTION_KEY.
 
-Depois de configurar a LAN e o Hotspot, conectar somente um notebook por cabo à LAN do MikroTik. Confirmar:
-1. recebe IP, gateway e DNS corretos;
-2. é redirecionado ao portal;
-3. login CHAP funciona;
-4. Trial funciona após habilitação deliberada;
-5. uma conta aceita até três sessões simultâneas e recusa a quarta;
-6. o acesso pago só é provisionado depois da confirmação server-side;
-7. vencimento, renovação, reboot e perda de internet se comportam corretamente.
+## Teste por cabo antes do Wi-Fi
+
+1. Notebook recebe IP/gateway/DNS do MikroTik.
+2. Portal abre por HTTPS e login CHAP funciona.
+3. Trial de 10 minutos funciona e reseta em 1 dia.
+4. A mesma conta aceita três sessões e recusa a quarta.
+5. Pix teste gera QR/copia e cola e só libera após confirmação server-side.
+6. Renovação antecipa/estende o vencimento corretamente.
+7. Reembolso/chargeback remove o crédito correspondente.
+8. Reboot, NTP, falha de internet, backup e restauração funcionam.
 
 O roteador Wi-Fi entra somente depois desses testes por cabo.
 
-## Estado real do produto
+## Limite entre código e instalação
 
-Implementado como protótipo: portal de login/checkout, cobrança Pix no backend Go, QR/copia e cola, consulta server-side, cifra de senha, provisionamento REST e worker de vencimento. Não homologado no aparelho físico.
+O GitHub pode desenvolver e testar código, mas não pode confirmar o espaço físico da NAND, a porta WAN real, o botão de confirmação de device-mode, o certificado emitido, o IP visto pelo Container ou a gravação/restauração no USB. Esses itens precisam de teste no equipamento.
 
-Ainda pendente ou bloqueado: painel administrativo para trocar conta/token, tratamento correto de todos os cenários de estorno/chargeback e renovação, retenção/backup robusto, homologação TLS/VETH/Container, testes de queda de energia e validação de armazenamento.
-
-**Não instalar nem aceitar pagamentos reais até que todos os bloqueios estejam resolvidos e os testes de aceitação aprovados.**
+**Não instalar em produção nem aceitar pagamentos reais antes de todos os testes físicos e de aceitação.**
