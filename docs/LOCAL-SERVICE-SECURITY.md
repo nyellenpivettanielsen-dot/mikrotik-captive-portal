@@ -61,7 +61,7 @@ Clientes Hotspot só devem alcançar a API local pela porta encaminhada especifi
 ## Limitações ainda abertas
 
 - Painel administrativo de troca de conta Mercado Pago ainda não existe.
-- Não há fluxo de estorno/chargeback para revogar automaticamente acesso já provisionado.
+- O worker consulta periodicamente pagamentos aprovados para detectar estorno/rejeição e revogar o acesso quando o pagamento revertido for o último que sustentou a conta; a detecção não é instantânea e requer homologação.
 - O JSON local é protótipo, não banco transacional; precisa de retenção, backup/restauração e teste de queda de energia.
 - A chave AES e o JSON precisam ser copiados juntos em backup seguro.
 - A escrita em NAND interna pode causar desgaste; não ativar sem medição e aprovação.
