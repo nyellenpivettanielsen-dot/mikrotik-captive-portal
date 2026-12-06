@@ -6,7 +6,8 @@ Este guia descreve os parâmetros do protótipo. Não executar os comandos de at
 
 - `MP_ACCESS_TOKEN`: token privado Mercado Pago. Usar credencial de teste durante homologação.
 - `DATA_ENCRYPTION_KEY`: chave aleatória de 32 bytes codificada em Base64. Gerar fora do roteador com `openssl rand -base64 32`; guardar cópia offline segura. Perder essa chave impede descriptografar as senhas guardadas.
-- `PORTAL_ORIGIN`: origem HTTPS exata que serve o login; não usar wildcard.\n- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave privada usados pela API local; obrigatórios.
+- `PORTAL_ORIGIN`: origem HTTPS exata que serve o login; não usar wildcard.
+- `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave privada usados pela API local; obrigatórios.
 - `ROUTEROS_REST_URL`: URL HTTPS do RouterOS, incluindo `/rest`, com hostname/IP presente no certificado.
 - `ROUTEROS_USERNAME` e `ROUTEROS_PASSWORD`: conta REST dedicada, nunca o administrador principal.
 - `ROUTEROS_CA_FILE`: caminho opcional para o certificado CA público que assinou o certificado HTTPS do RouterOS. Nunca desativar validação TLS.
