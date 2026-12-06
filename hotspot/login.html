@@ -27,7 +27,7 @@ function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.set
 </head>
 <body>
 $(if chap-id)
-<form name="sendin" action="$(link-login-only)" method="post" style="display:none"><input type="hidden" name="username"><input type="hidden" name="password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"></form>
+<form name="sendin" action="https://$(hostname)/login" method="post" style="display:none"><input type="hidden" name="username"><input type="hidden" name="password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"></form>
 $(endif)
 <div class="ie-fixMinHeight"><main class="main"><div class="wrap">
 <h1>Wi-Fi</h1><p class="subtitle">Acesso à internet</p>
@@ -38,7 +38,7 @@ $(endif)
 </div>
 <section id="login-panel" class="panel active">
 <p class="help">Entre com seu telefone cadastrado e sua senha.</p><p class="info error">$(if error)$(error)$(endif)</p>
-<form name="login" action="$(link-login-only)" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
+<form name="login" action="https://$(hostname)/login" method="post" $(if chap-id) onsubmit="return doLogin()" $(endif)>
 <input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true">
 <label class="field-label" for="username">Telefone / WhatsApp</label><input class="field" id="username" name="username" type="text" value="$(username)" placeholder="DDD + telefone" autocomplete="username" oninput="this.value=this.value.replace(/[^0-9]/g,'')" required>
 <label class="field-label" for="password">Senha</label><input class="field" id="password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" required>
@@ -47,7 +47,7 @@ $(endif)
 <section id="trial-panel" class="panel">
 <p class="help">O teste gratuito depende de estar habilitado no perfil Hotspot. O RouterOS controla limite e reincidência por dispositivo.</p>
 $(if trial == 'yes')
-<a class="trial" href="$(link-login-only)?dst=$(link-orig-esc)&amp;username=T-$(mac-esc)">Iniciar teste gratuito de 10 minutos</a>
+<a class="trial" href="https://$(hostname)/login?dst=$(link-orig-esc)&amp;username=T-$(mac-esc)">Iniciar teste gratuito de 10 minutos</a>
 $(else)
 <div class="notice">Teste gratuito ainda não habilitado neste Hotspot. O administrador precisa configurar trial-uptime-limit=10m e trial-uptime-reset=1d.</div>
 $(endif)
