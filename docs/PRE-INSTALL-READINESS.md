@@ -52,7 +52,7 @@ O cabo do provedor pode entrar na ether1 (PoE IN), mas não presumir WAN/LAN. Co
 1. Inspecionar ether ports, bridge ports, interface lists, DHCP client, rotas, DNS, firewall, serviços, discos e arquivos.
 2. Confirmar nome e membros da lista WAN, IP LAN e prefixo NAND persistente (se existir pasta flash, arquivos de execução devem ficar dentro dela).
 3. Confirmar pacote Container exato para RouterOS 7.20.8 e medir espaço após extração.
-4. Habilitar hotspot=yes, container=yes e scheduler=yes em device-mode, com backup e confirmação física em até 5 minutos.
+4. Instalar primeiro container-7.20.8-arm.npk; depois habilitar hotspot=yes, container=yes e scheduler=yes em device-mode, seguindo a confirmação física indicada no terminal.
 5. Emitir certificado público IP Cloud/ACME e testar exportação para o Container.
 6. Configurar VETH e NAT sem conflito, REST TLS, usuário REST e allowlist administrativa.
 7. Testar backup e restauração no USB real.
