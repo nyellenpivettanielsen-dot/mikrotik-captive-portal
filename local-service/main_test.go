@@ -6,6 +6,7 @@ import (
 	"time"
 	"encoding/pem"
 	"net/http"
+	"net"
 	"net/http/httptest"
 	"path/filepath"
 	"os"
@@ -391,4 +392,38 @@ func TestPaymentStatusRejectsWrongAmountOrCurrency(t *testing.T) {
 	if _, err := client.status(context.Background(), "55", "token", "order-55", 1500); err == nil {
 		t.Fatal("payment with wrong amount was accepted")
 	}
+}
+
+
+func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
+	_, network, err := net.ParseCIDR("192.168.99.10/32")
+	if err != nil { t.Fatal(err) }
+	a := &app{
+		adminPassword:"a-very-long-test-admin-password",
+		adminCIDRs:[]*net.IPNet{network},
+		adminLimiter:newRateLimiter(10, time.Minute),
+	}
+	handler := a.adminOnly(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
+	req.RemoteAddr = "192.168.99.10:50000"
+	req.SetBasicAuth("admin", a.adminPassword)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent { t.Fatalf("allowed admin status=%d", rec.Code) }
+
+	req = httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
+	req.RemoteAddr = "192.168.99.11:50000"
+	req.SetBasicAuth("admin", a.adminPassword)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound { t.Fatalf("unlisted IP status=%d", rec.Code) }
+
+	req = httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
+	req.RemoteAddr = "192.168.99.10:50000"
+	req.SetBasicAuth("admin", "wrong-password")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized { t.Fatalf("wrong password status=%d", rec.Code) }
 }
