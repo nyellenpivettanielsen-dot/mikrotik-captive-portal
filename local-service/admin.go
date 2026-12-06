@@ -97,5 +97,6 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		"account_id": account.ID,
 		"nickname": account.Nickname,
 		"same_merchant": previousAccountID != 0 && previousAccountID == account.ID,
+		"first_setup": previousAccountID == 0,
 	})
 }
