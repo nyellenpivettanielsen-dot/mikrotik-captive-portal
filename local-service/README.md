@@ -52,7 +52,9 @@ O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON loca
 - O token nunca é retornado ao navegador nem gravado em log.
 - O acesso ao painel depende de IP administrativo dedicado, senha forte e HTTPS confiável.
 
-O E50UG está em RouterOS 7.20.8: use a sintaxe de mounts nomeados do RouterOS 7.20 (propriedade mounts=). Não use mountlists=, que é a sintaxe de versões posteriores.\n\n## Build
+O E50UG está em RouterOS 7.20.8: use a sintaxe de mounts nomeados do RouterOS 7.20 (propriedade mounts=). Não use mountlists=, que é a sintaxe de versões posteriores.
+
+## Build
 
 Construir no computador de desenvolvimento, nunca no MikroTik:
 
