@@ -312,6 +312,10 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 	}
 	if o.Status == "creating" {
 		if recovered, recoverErr := a.recoverCreating(r.Context(), o); recoverErr == nil { o = recovered }
+		if o.Status == "creating" && time.Since(o.CreatedAt) > 5*time.Minute {
+			o.Status = "creation_failed"
+			_ = a.store.put(o)
+		}
 	}
 	if (o.Status == "pending" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 15*time.Second)) ||
 		(o.Status == "approved" && (o.LastProviderCheckAt.IsZero() || time.Since(o.LastProviderCheckAt) >= 5*time.Minute)) {
@@ -449,7 +453,7 @@ func (a *app) reconcile(ctx context.Context) {
 		if o.Status == "creating" && now.Sub(o.CreatedAt) >= 10*time.Second {
 			recovered, err := a.recoverCreating(ctx, o)
 			if err == nil && recovered.ProviderID != "" { o = recovered }
-			if now.Sub(o.CreatedAt) > time.Hour && o.ProviderID == "" {
+			if o.Status == "creating" && now.Sub(o.CreatedAt) > 5*time.Minute && o.ProviderID == "" {
 				o.Status = "creation_failed"
 				_ = a.store.put(o)
 			}
