@@ -1,7 +1,7 @@
 # USUARIO REST DEDICADO — escopo funcional limitado pelo IP de origem.
 # A política write do RouterOS é ampla; não é restrita apenas ao menu Hotspot.
 # A proteção principal é o address /32, www-ssl available-from e firewall.
-# Configure senha aleatória forte localmente, sem $, aspas ou espaços.
+# Configure senha aleatória forte localmente, sem $, aspas ou espaços. Use EXATAMENTE o mesmo valor em ROUTEROS_PASSWORD no template 18.
 # Certificado hotspot-pix-rest-tls e VETH 172.31.255.2 precisam existir antes.
 
 :local restUser "hotspot-pix-service"
