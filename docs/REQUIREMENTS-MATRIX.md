@@ -32,6 +32,8 @@
 - routeros/13-hotspot-https-profile-template.rsc
 - routeros/14-export-api-cert-template.rsc
 - routeros/15-schedule-cert-refresh-template.rsc
+- routeros/16-create-local-directories-template.rsc
+- routeros/17-hotspot-html-directory-template.rsc
 
 ## Documentos
 
