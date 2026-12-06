@@ -22,5 +22,9 @@
 | CI ARMv5 | Testes e imagem | CI configurado | Artefato temporário, sem publicação de imagem |
 | Produção | Operação segura | Não aprovado | Depende de preflight, homologação e testes físicos |
 
-## Documentos de preparação\n- `docs/PRE-INSTALL-READINESS.md`: topologia e etapas antes da instalação.\n- `docs/ADMIN-PANEL-PLAN.md`: requisitos de segurança para o painel administrativo.\n\n## Critérios para liberar produção
+## Documentos de preparação
+- `docs/PRE-INSTALL-READINESS.md`: topologia e etapas antes da instalação.
+- `docs/ADMIN-PANEL-PLAN.md`: requisitos de segurança para o painel administrativo.
+
+## Critérios para liberar produção
 Aprovar todos os testes de `docs/ACCEPTANCE-TESTS.md`, confirmar espaço/armazenamento e segurança no E50UG, validar pagamentos com credenciais de teste e concluir painel/chargeback/backup. Não aceitar pagamentos reais antes disso.
