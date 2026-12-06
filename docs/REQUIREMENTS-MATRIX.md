@@ -13,7 +13,7 @@
 | Pix QR Code | Gerar cobrança Mercado Pago | Protótipo local | API Go cria cobrança e devolve QR; painel visual adicionado, mas desativado até configurar endpoint e homologar |
 | Pix copia e cola | Exibir payload | Protótipo local | Painel visual prevê copia e cola; endpoint ainda não configurado |
 | Confirmação | Polling/status approved | Protótipo local | Serviço consulta API MP; ainda não aciona liberação de acesso |
-| Provisionamento | Criar usuário após aprovação | Pendente | Exige execução confiável e idempotente |
+| Provisionamento | Criar usuário após aprovação | Protótipo implementado | REST TLS cria/atualiza usuário após consulta server-side; requer homologação física e usuário REST dedicado |
 | Renovação | Somar 24h ao vencimento atual | Pendente | Exige persistência transacional e timestamp absoluto |
 | Troca de conta MP | Painel admin | Pendente/bloqueado | Página estática não pode salvar segredo com segurança sem backend |
 | Administração | Clientes, pagamentos, dispositivos | Parcial | RouterOS Winbox já mostra sessões/leases; painel próprio ainda não existe |
