@@ -24,7 +24,7 @@ func main() {
 	if token == "" {
 		log.Fatal("MP_ACCESS_TOKEN is required")
 	}
-	storePath := envOr("DATA_FILE", "/data/orders.json")
+	storePath := envOr("DATA_FILE", "/var/lib/hotspot/orders.json")
 	store, err := newFileStore(storePath)
 	if err != nil {
 		log.Fatalf("open payment store: %v", err)
