@@ -17,7 +17,7 @@ function tick(){var seconds=Math.max(0,Math.floor((expiry-Date.now())/1000));el(
 tick();countdownTimer=window.setInterval(tick,1000);
 }
 function renderDashboard(data){
-current.data=data;el("account-dashboard").hidden=false;startCountdown(data);el("account-result").textContent="Conta carregada.";
+current.data=data;current.name=data.name||"";el("account-dashboard").hidden=false;startCountdown(data);el("account-result").textContent="Conta carregada.";
 el("account-name").textContent=data.name||"Nome não informado";el("account-phone").textContent=data.phone;el("account-email").textContent=data.email||"Não informado";
 var labels={active:"Plano ativo — internet liberada",expired:"Plano vencido — renove para voltar a navegar",blocked:"Acesso bloqueado pelo administrador",no_plan:"Cadastro criado — ainda não há um plano pago"};
 el("account-status").textContent=labels[data.status]||data.status;
