@@ -47,7 +47,7 @@
   window.fetch(endpoint,{
    method:'POST',
    headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({phone:username}),
+   body:JSON.stringify({phone:username,ip:'$(ip)'}),
    keepalive:true
   }).then(function(response){
    return response.json().catch(function(){return {};}).then(function(body){
