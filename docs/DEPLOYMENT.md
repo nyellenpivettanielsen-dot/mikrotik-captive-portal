@@ -41,9 +41,9 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 ## Etapa 2 — diretórios e portal
 
 1. Executar routeros/16-create-local-directories-template.rsc. Detecta flash/ e copia a pasta Hotspot atual sem sobrescrevê-la.
-2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
+2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js` e subpastas necessárias. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
-4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend.
+4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo em “Meus aparelhos”.
 5. Configurar Trial 10m/reset 1d preservando os métodos de login.
 
 ## Etapa 3 — relógio e certificado público
