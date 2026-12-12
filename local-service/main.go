@@ -682,7 +682,6 @@ func hasGrant(grants []paymentGrant, paymentID string) bool {
 
 func recomputeExpiry(acct account) (time.Time, string) {
 	expiry := acct.LegacyUntil
-	if expiry.Before(acct.ManualUntil) { expiry = acct.ManualUntil }
 	lastID := ""
 	grants := append([]paymentGrant(nil), acct.Grants...)
 	sort.Slice(grants, func(i, j int) bool { return grants[i].ApprovedAt.Before(grants[j].ApprovedAt) })
