@@ -75,3 +75,39 @@ func TestInfinitePayPaymentCheckRejectsMismatchedOrderAmount(t *testing.T) {
 	paid, err := p.checkInfinitePay(context.Background(), "ernestonet", "inchk_test_key", "order-123", "txn-123", "slug-123", 1500)
 	if err == nil || paid { t.Fatal("payment with mismatched original amount must not be accepted") }
 }
+
+
+func TestInfinitePayWebhookNeverGrantsWithoutServerSideCheck(t *testing.T) {
+	store, err := newFileStore(t.TempDir()+"/state.json")
+	if err != nil { t.Fatal(err) }
+	o := order{PublicID:"order-123",ProviderID:"order-123",Provider:"infinitepay",Phone:"51999990000",Status:"pending",AmountCents:1500}
+	if err := store.put(o); err != nil { t.Fatal(err) }
+	a := &app{store:store}
+	body := strings.NewReader(`{"order_nsu":"order-123","invoice_slug":"slug-123","transaction_nsu":"txn-123","event":"paid"}`)
+	req := httptest.NewRequest(http.MethodPost,"https://portal.example:8444/api/v1/webhooks/infinitepay",body)
+	req.RemoteAddr = "198.51.100.10:44321"
+	rec := httptest.NewRecorder()
+	a.infinitePayWebhook(rec,req)
+	if rec.Code != http.StatusOK { t.Fatalf("webhook status=%d body=%s",rec.Code,rec.Body.String()) }
+	stored, err := store.get("order-123")
+	if err != nil { t.Fatal(err) }
+	if stored.Status != "pending" || stored.Provisioned { t.Fatalf("unsigned webhook granted access: %+v",stored) }
+	if stored.ProviderSlug != "slug-123" || stored.TransactionNSU != "txn-123" { t.Fatalf("transaction identifiers were not persisted: %+v",stored) }
+}
+
+func TestInfinitePayRefundWebhookOnlyFlagsManualReview(t *testing.T) {
+	store, err := newFileStore(t.TempDir()+"/state.json")
+	if err != nil { t.Fatal(err) }
+	o := order{PublicID:"order-456",ProviderID:"order-456",Provider:"infinitepay",Status:"approved",Provisioned:true,AmountCents:1500}
+	if err := store.put(o); err != nil { t.Fatal(err) }
+	a := &app{store:store}
+	body := strings.NewReader(`{"order_nsu":"order-456","event":"refunded"}`)
+	req := httptest.NewRequest(http.MethodPost,"https://portal.example:8444/api/v1/webhooks/infinitepay",body)
+	req.RemoteAddr = "198.51.100.10:44321"
+	rec := httptest.NewRecorder()
+	a.infinitePayWebhook(rec,req)
+	if rec.Code != http.StatusOK { t.Fatalf("refund webhook status=%d",rec.Code) }
+	stored, err := store.get("order-456")
+	if err != nil { t.Fatal(err) }
+	if !stored.ProviderReviewRequired || stored.Status != "approved" { t.Fatalf("refund notice should flag review without changing payment state: %+v",stored) }
+}
