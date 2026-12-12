@@ -103,7 +103,7 @@ func main() {
 	payments := &paymentClient{
 		token:token, provider:store.getPaymentProvider(), http:paymentHTTP, priceCents:priceCents,
 		infiniteHandle:infiniteHandle, infiniteAPIKey:infiniteKey,
-		infiniteRedirectURL:portalOrigin + "/login.html",
+		infiniteRedirectURL:portalOrigin + "/login",
 		infiniteWebhookURL:webhookURL,
 	}
 	a := &app{
