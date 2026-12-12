@@ -34,7 +34,7 @@ A conta REST dedicada requer `read,write,api,rest-api`; `write` é ampla e não 
 
 ## Portal e API local
 
-O portal usa HTTPS do hostname IP Cloud/ACME. A API de clientes/admin usa HTTPS TCP/8443; o Walled Garden libera apenas o IP local do MikroTik e a porta necessária para cadastro, consulta e pagamento antes da autenticação Hotspot. O navegador envia senha somente por HTTPS; a senha permanece em memória da página e não é salva em localStorage.
+O portal usa HTTPS do hostname IP Cloud/ACME. A API de clientes/admin usa HTTPS TCP/8443; o Walled Garden libera o IP local do MikroTik e a porta necessária para cadastro/consulta, além do domínio hospedado `*.infinitepay.io` para que o comprador consiga concluir o checkout após a janela temporária de 10 minutos. Nenhum domínio genérico de navegação ou banco é liberado. O navegador envia senha somente por HTTPS; a senha permanece em memória da página e não é salva em localStorage.
 
 ## Confirmação de pagamentos
 
