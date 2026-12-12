@@ -10,7 +10,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar IP Cloud DDNS, certificado ACME válido e renovação automática.
 - [ ] Confirmar Hotspot HTTPS com hostname IP Cloud e API HTTPS na porta 8443.
 - [ ] Confirmar anúncio captive-portal via DHCP e https-redirect=no.
-- [ ] Confirmar que form login, CHAP e link Trial usam https://$(hostname)/login, sem POST de credenciais em HTTP.
+- [ ] Confirmar que login CHAP usa https://$(hostname)/login, sem POST de credenciais em HTTP.
 - [ ] Confirmar exportação do certificado para o Container e restart somente após mudança de fingerprint.
 - [ ] Confirmar scheduler de refresh no startup e diariamente.
 - [ ] Confirmar que o portal Hotspot usa HTTPS com certificado confiável.
@@ -27,12 +27,12 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar que o checkout permanece desabilitado sem token Mercado Pago no painel e habilita após configuração válida.
 - [ ] Confirmar que REST/Winbox/SSH não são acessíveis pela rede de clientes.
 
-## C. Trial
-- [ ] Confirmar trial-uptime-limit=10m e trial-uptime-reset=1d.
-- [ ] Preservar métodos existentes de login ao incluir trial.
-- [ ] Testar desconexão aos 10 minutos e reincidência por MAC.
-- [ ] Testar MAC randomization.
-- [ ] Confirmar que Trial é independente do fluxo de pagamento.
+## C. Bloqueio por pagamento
+- [ ] Confirmar que o perfil Hotspot não habilita o método `trial`.
+- [ ] Confirmar que não existe botão ou URL de acesso gratuito no portal.
+- [ ] Confirmar que usuário não provisionado não consegue autenticar.
+- [ ] Confirmar que pagamento pendente, rejeitado ou expirado não cria usuário Hotspot.
+- [ ] Confirmar que acesso vencido é desativado e desconectado pelo worker.
 
 ## D. Limite de aparelhos
 - [ ] Conectar 1, 2 e 3 dispositivos com a mesma conta.
