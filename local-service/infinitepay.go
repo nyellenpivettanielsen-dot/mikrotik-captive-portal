@@ -218,6 +218,7 @@ func (a *app) confirmInfinitePayNotice(w http.ResponseWriter, r *http.Request, n
 }
 
 func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
+	if a.webhookLimiter != nil && !a.webhookLimiter.allow(clientIP(r)) { writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas notificações; tente novamente"}); return }
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	var notice infinitePayNotice
 	if err := json.NewDecoder(r.Body).Decode(&notice); err != nil {
@@ -229,6 +230,7 @@ func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) infinitePayReturn(w http.ResponseWriter, r *http.Request) {
+	if a.webhookLimiter != nil && !a.webhookLimiter.allow(clientIP(r)) { writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas tentativas; aguarde"}); return }
 	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
 	var notice infinitePayNotice
 	if err := json.NewDecoder(r.Body).Decode(&notice); err != nil {
