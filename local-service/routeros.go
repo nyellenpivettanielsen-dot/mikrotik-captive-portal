@@ -110,6 +110,7 @@ func (c *routerOSClient) upsertUser(ctx context.Context, username, password, pro
 type observedHotspotDevice struct {
 	MAC string `json:"mac-address"`
 	Address string `json:"address"`
+	User string `json:"user"`
 	HostName string `json:"host-name"`
 	ActiveID string `json:".id"`
 }
@@ -122,7 +123,7 @@ func (c *routerOSClient) findHotspotDevice(ctx context.Context, username, ip str
 	var matched *observedHotspotDevice
 	for i := range sessions {
 		address := net.ParseIP(strings.TrimSpace(sessions[i].Address))
-		if address != nil && address.Equal(clientIP) && sessions[i].MAC != "" {
+		if address != nil && address.Equal(clientIP) && sessions[i].User == username && sessions[i].MAC != "" {
 			if matched != nil { return observedHotspotDevice{}, fmt.Errorf("mais de uma sessão Hotspot corresponde ao IP") }
 			copy := sessions[i]
 			matched = &copy
