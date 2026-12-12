@@ -1,7 +1,8 @@
 (function(){
 "use strict";
 var api=String(window.HOTSPOT_PIX_API_BASE||"").replace(/\/+$/,"");
-var current={phone:"",password:"",email:"",data:null};\nvar countdownTimer=null;
+var current={phone:"",password:"",email:"",data:null};
+var countdownTimer=null;
 function el(id){return document.getElementById(id);}
 function showTab(id){document.querySelectorAll(".tab").forEach(function(b){b.setAttribute("aria-selected",b.dataset.target===id?"true":"false");});document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("active",p.id===id);});}
 document.querySelectorAll(".tab").forEach(function(b){b.addEventListener("click",function(){showTab(b.dataset.target);});});
