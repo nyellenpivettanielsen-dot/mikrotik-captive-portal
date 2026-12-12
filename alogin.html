@@ -13,8 +13,10 @@
  var redirected=false;
  function go(){if(redirected)return;redirected=true;location.href=unescape('$(link-redirect-esc)');}
  function registerAndGo(){
-  var phone='$(username)'.replace(/[^0-9]/g,'');
-  if(!phone){go();return;}
+  var rawUser='$(username)';
+  // Trial accounts and voucher identities are not customer phone accounts.
+  if(!/^\\d{10,13}$/.test(rawUser)){go();return;}
+  var phone=rawUser;
   var endpoint='https://$(hostname):8443/api/v1/devices/register-session';
   fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone}),keepalive:true})
    .then(function(response){return response.json().catch(function(){return {};}).then(function(body){if(!response.ok){var node=document.getElementById('device-message');if(node)node.textContent=body.error||'Não foi possível registrar este aparelho.';}});})
