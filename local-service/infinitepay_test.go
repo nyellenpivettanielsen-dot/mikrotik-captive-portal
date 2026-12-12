@@ -27,7 +27,7 @@ func TestInfinitePayCreateLinkUsesServerPriceAndSinglePayment(t *testing.T) {
 		webhook := body["webhook"].(map[string]any)
 		if webhook["url"] != "https://portal.example:8444/api/v1/webhooks/infinitepay" { t.Fatalf("webhook URL missing: %#v", webhook) }
 		events := webhook["events"].([]any)
-		if len(events) != 4 { t.Fatalf("expected paid, settled, refunded and canceled events: %#v", events) }
+		if len(events) != 6 { t.Fatalf("expected all six documented events: %#v", events) }
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"url":"https://checkout.infinitepay.io/pay/test"}`))
 	}))
