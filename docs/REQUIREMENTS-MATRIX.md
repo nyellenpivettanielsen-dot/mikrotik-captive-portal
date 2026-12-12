@@ -27,7 +27,7 @@
 
 - routeros/00-preflight.rsc
 - routeros/01-hotspot-profile.rsc
-- routeros/03-walled-garden-mercadopago.rsc
+- routeros/03-walled-garden-mercadopago.rsc (checkout hospedado InfinitePay somente)
 - routeros/04-admin-security-template.rsc
 - routeros/06-usb-backup-template.rsc
 - routeros/07-enable-required-device-mode.rsc
