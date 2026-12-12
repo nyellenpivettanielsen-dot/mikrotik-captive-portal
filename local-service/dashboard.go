@@ -53,7 +53,7 @@ func (a *app) customerDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	remaining := int64(time.Until(acct.ExpiresAt).Seconds())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"phone":acct.Phone,
+		"name":acct.Name,"phone":acct.Phone,"email":acct.Email,
 		"status":"active",
 		"expires_at":acct.ExpiresAt,
 		"remaining_seconds":remaining,
