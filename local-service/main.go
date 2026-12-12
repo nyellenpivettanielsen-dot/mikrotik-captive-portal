@@ -109,6 +109,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/config", a.publicConfig)
+	mux.HandleFunc("POST /api/v1/dashboard/session", a.customerDashboard)
 	mux.HandleFunc("POST /api/v1/devices/register-session", a.registerSessionDevice)
 	mux.HandleFunc("POST /api/v1/devices/list", a.listDevices)
 	mux.HandleFunc("PATCH /api/v1/devices", a.renameDevice)
@@ -118,6 +119,9 @@ func main() {
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
 	mux.Handle("GET /admin", a.adminOnly(http.HandlerFunc(a.adminPage)))
 	mux.Handle("GET /admin/api/status", a.adminOnly(http.HandlerFunc(a.adminStatus)))
+	mux.Handle("GET /admin/api/overview", a.adminOnly(http.HandlerFunc(a.adminOverview)))
+	mux.Handle("POST /admin/api/accounts/block", a.adminOnly(http.HandlerFunc(a.adminBlockAccount)))
+	mux.Handle("POST /admin/api/accounts/release", a.adminOnly(http.HandlerFunc(a.adminReleaseAccount)))
 	mux.Handle("POST /admin/api/token", a.adminOnly(http.HandlerFunc(a.adminSetToken)))
 
 	server := &http.Server{
@@ -673,6 +677,7 @@ func hasGrant(grants []paymentGrant, paymentID string) bool {
 
 func recomputeExpiry(acct account) (time.Time, string) {
 	expiry := acct.LegacyUntil
+	if expiry.Before(acct.ManualUntil) { expiry = acct.ManualUntil }
 	lastID := ""
 	grants := append([]paymentGrant(nil), acct.Grants...)
 	sort.Slice(grants, func(i, j int) bool { return grants[i].ApprovedAt.Before(grants[j].ApprovedAt) })
