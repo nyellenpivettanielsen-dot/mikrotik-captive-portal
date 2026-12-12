@@ -44,7 +44,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js` e subpastas necessárias. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
 4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo em “Meus aparelhos”.
-5. Configurar Trial 10m/reset 1d preservando os métodos de login.
+5. Não habilitar o método `trial` no perfil Hotspot. ErnestoNet não oferece acesso gratuito; somente usuários provisionados após aprovação do PIX podem entrar.
 
 ## Etapa 3 — relógio e certificado público
 
@@ -77,7 +77,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
 2. Acessar /admin a partir do IP administrativo permitido e inserir Access Token Mercado Pago de teste.
 3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
-4. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, login, Trial, Pix de teste, recuperação da cobrança, aprovação, renovação, 3 sessões e vencimento.
+4. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, login pago, bloqueio de conta sem pagamento, Pix de teste, recuperação da cobrança, aprovação, renovação, 3 sessões e vencimento.
 5. Aprovar todos os testes de aceitação.
 6. Somente depois conectar roteador Wi-Fi em AP/Bridge.
 
