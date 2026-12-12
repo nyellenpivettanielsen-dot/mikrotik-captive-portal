@@ -42,6 +42,12 @@
 /ip firewall nat add chain=dstnat action=dst-nat dst-address=$lanAddress protocol=tcp dst-port=8443 to-addresses=$containerIP to-ports=8443 comment="Hotspot Pix: local API"
 /ip firewall filter add chain=forward action=accept src-address=192.168.88.0/24 dst-address=$containerIP protocol=tcp dst-port=8443 connection-nat-state=dstnat place-before=0 comment="Hotspot Pix: allow LAN to local API"
 
+# Webhook InfinitePay: porta pública isolada, encaminhada a um listener HTTPS
+# que expõe exclusivamente /api/v1/webhooks/infinitepay (não o painel/admin).
+# Requer IP público alcançável; CGNAT impede conexões de entrada.
+ /ip firewall nat add chain=dstnat in-interface-list=$wanList protocol=tcp dst-port=8444 action=dst-nat to-addresses=$containerIP to-ports=8444 comment="ErnestoNet: InfinitePay webhook only"
+ /ip firewall filter add chain=forward action=accept in-interface-list=$wanList dst-address=$containerIP protocol=tcp dst-port=8444 connection-nat-state=dstnat place-before=0 comment="ErnestoNet: allow isolated payment webhook"
+
 # Clientes não autenticados precisam alcançar somente a API local para gerar/consultar Pix.
 /ip hotspot walled-garden ip add action=accept dst-address=$lanAddress protocol=tcp dst-port=8443 comment="Hotspot Pix: allow local payment API"
 
