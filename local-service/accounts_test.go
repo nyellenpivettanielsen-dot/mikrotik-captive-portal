@@ -2,8 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"net/http"
@@ -58,6 +56,4 @@ func TestCustomerCanRegisterWithoutInternetEntitlementAndLoginDashboard(t *testi
 	rec=httptest.NewRecorder()
 	a.accountDashboard(rec,req)
 	if rec.Code!=http.StatusUnauthorized{t.Fatalf("wrong password status=%d",rec.Code)}
-	_ = context.Background()
-	_ = x509.NewCertPool()
 }
