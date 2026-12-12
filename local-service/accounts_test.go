@@ -50,6 +50,7 @@ func TestCustomerCanRegisterWithoutInternetEntitlementAndLoginDashboard(t *testi
 	var dashboard map[string]any
 	if err:=json.Unmarshal(rec.Body.Bytes(),&dashboard);err!=nil{t.Fatal(err)}
 	if dashboard["status"]!="no_plan"{t.Fatalf("new account dashboard status=%v",dashboard["status"])}
+	if dashboard["name"]!="Cliente de Teste"{t.Fatalf("dashboard name=%v",dashboard["name"])}
 	loginBody,_=json.Marshal(map[string]string{"phone":"51999998888","password":"incorrect-password"})
 	req=httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/accounts/dashboard",bytes.NewReader(loginBody))
 	req.RemoteAddr="192.0.2.10:12345"
