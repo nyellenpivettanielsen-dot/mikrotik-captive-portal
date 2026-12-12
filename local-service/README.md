@@ -33,7 +33,8 @@ Use `config.example.env` como referência. Valores reais são configurados local
 - `PRICE_CENTS`: padrão 1500.
 - `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.
 - `LISTEN_ADDR`: padrão `:8443`.
-- `ADMIN_PASSWORD`: senha do painel, mínimo 16 caracteres.
+- `ADMIN_USERNAME`: usuário do painel (para a conta mestre, `ernestomasterbo`).
+- `ADMIN_PASSWORD`: senha do painel, mínimo 11 caracteres; derivada com PBKDF2-HMAC-SHA256 (120 mil iterações) com salt aleatório em memória; não é persistida no arquivo de estado nem no repositório.
 - `ADMIN_ALLOWED_CIDRS`: um ou mais IPs/CIDRs administrativos separados por vírgula. Nunca usar a rede dos clientes.
 
 ## Rotas públicas
