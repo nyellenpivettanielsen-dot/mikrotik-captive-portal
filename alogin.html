@@ -31,7 +31,13 @@
  }
  function registerAndGo(){
   var username='$(username-esc)';
-  // ErnestoNet accounts are created from paid checkout and use phone digits.
+  // RouterOS trial users are temporary T-MAC identities and must not enter the paid account registry.
+  if(/^T-/i.test(username)){
+   redirected=true;
+   location.href='https://$(hostname)/trial.html';
+   return;
+  }
+  // ErnestoNet paid accounts use phone digits.
   if(!/^\d{10,13}$/.test(username)){
    failClosed('Conta inválida. É necessário comprar um plano para acessar a internet.');
    return;
