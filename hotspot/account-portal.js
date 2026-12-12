@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 var api=String(window.HOTSPOT_PIX_API_BASE||"").replace(/\/+$/,"");
-var current={phone:"",password:"",email:"",data:null};
+var current={name:"",phone:"",password:"",email:"",data:null};
 var countdownTimer=null;
 function el(id){return document.getElementById(id);}
 function showTab(id){document.querySelectorAll(".tab").forEach(function(b){b.setAttribute("aria-selected",b.dataset.target===id?"true":"false");});document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("active",p.id===id);});}
@@ -18,7 +18,7 @@ tick();countdownTimer=window.setInterval(tick,1000);
 }
 function renderDashboard(data){
 current.data=data;el("account-dashboard").hidden=false;startCountdown(data);el("account-result").textContent="Conta carregada.";
-el("account-phone").textContent=data.phone;el("account-email").textContent=data.email||"Não informado";
+el("account-name").textContent=data.name||"Nome não informado";el("account-phone").textContent=data.phone;el("account-email").textContent=data.email||"Não informado";
 var labels={active:"Plano ativo — internet liberada",expired:"Plano vencido — renove para voltar a navegar",blocked:"Acesso bloqueado pelo administrador",no_plan:"Cadastro criado — ainda não há um plano pago"};
 el("account-status").textContent=labels[data.status]||data.status;
 el("account-time").textContent=data.status==="active"?timeLeft(data.remaining_seconds):data.status==="no_plan"?"Sem plano ativo":"Acesso indisponível";
@@ -49,7 +49,7 @@ return false;
 window.connectHotspot=function(){if(!current.data||current.data.status!=="active")return;el("username").value=current.phone;el("password").value=current.password;if(typeof window.doLogin==="function"){window.doLogin();}else{document.login.submit();}};
 el("connect-button").addEventListener("click",window.connectHotspot);
 el("renew-button").addEventListener("click",function(){el("pix-phone").value=current.phone;el("pix-email").value=current.email;el("pix-password").value=current.password;showTab("pix-panel");});
-el("account-logout").addEventListener("click",function(){if(countdownTimer)window.clearInterval(countdownTimer);current={phone:"",password:"",email:"",data:null};el("account-dashboard").hidden=true;el("account-result").textContent="Você saiu da sua conta.";el("username").value="";el("password").value="";});
+el("account-logout").addEventListener("click",function(){if(countdownTimer)window.clearInterval(countdownTimer);current={name:"",phone:"",password:"",email:"",data:null};el("account-dashboard").hidden=true;el("account-result").textContent="Você saiu da sua conta.";el("username").value="";el("password").value="";});
 var paymentReturnParams=new URLSearchParams(window.location.search);
 var paymentReturnOrder=paymentReturnParams.get("order_nsu");
 var paymentReturnSlug=paymentReturnParams.get("slug")||paymentReturnParams.get("invoice_slug");
@@ -65,5 +65,5 @@ el("account-result").className="notice error";
 el("account-result").textContent="Não foi possível confirmar automaticamente. Entre na sua conta e aguarde a atualização do pagamento.";
 });
 }
-el("register-form").addEventListener("submit",function(event){event.preventDefault();var payload={phone:el("register-phone").value,email:el("register-email").value,password:el("register-password").value};var button=this.querySelector("button");button.disabled=true;el("register-result").textContent="Criando seu cadastro…";request("/api/v1/accounts/register",payload).then(function(data){el("register-result").className="notice success";el("register-result").textContent="Cadastro criado! Agora entre com seu telefone e senha para acessar seu painel e comprar um plano.";el("username").value=data.phone;el("password").value="";el("register-password").value="";showTab("login-panel");}).catch(function(e){el("register-result").className="notice error";el("register-result").textContent=e.message;}).finally(function(){button.disabled=false;});});
+el("register-form").addEventListener("submit",function(event){event.preventDefault();var payload={name:el("register-name").value,phone:el("register-phone").value,email:el("register-email").value,password:el("register-password").value};var button=this.querySelector("button");button.disabled=true;el("register-result").textContent="Criando seu cadastro…";request("/api/v1/accounts/register",payload).then(function(data){el("register-result").className="notice success";el("register-result").textContent="Cadastro criado! Agora entre com seu telefone e senha para acessar seu painel e comprar um plano.";el("username").value=data.phone;el("password").value="";el("register-password").value="";showTab("login-panel");}).catch(function(e){el("register-result").className="notice error";el("register-result").textContent=e.message;}).finally(function(){button.disabled=false;});});
 }());
