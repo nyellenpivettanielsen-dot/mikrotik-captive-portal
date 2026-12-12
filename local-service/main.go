@@ -238,6 +238,10 @@ func decodeDeviceCredentials(w http.ResponseWriter, r *http.Request) (deviceCred
 }
 
 func (a *app) authenticatedDeviceAccount(w http.ResponseWriter, r *http.Request) (account, deviceCredentialsRequest, bool) {
+	if !a.deviceLimiter.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "muitas tentativas; aguarde um pouco"})
+		return account{}, deviceCredentialsRequest{}, false
+	}
 	req, ok := decodeDeviceCredentials(w, r)
 	if !ok { return account{}, deviceCredentialsRequest{}, false }
 	acct, exists := a.store.getAccount(req.Phone)
