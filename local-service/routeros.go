@@ -182,6 +182,7 @@ type hotspotActiveSession struct {
 	MAC string `json:"mac-address"`
 	Uptime string `json:"uptime"`
 	LoginBy string `json:"login-by"`
+	HostName string `json:"host-name,omitempty"`
 }
 
 func (c *routerOSClient) listActiveSessions(ctx context.Context) ([]hotspotActiveSession, error) {
@@ -190,4 +191,29 @@ func (c *routerOSClient) listActiveSessions(ctx context.Context) ([]hotspotActiv
 		return nil, err
 	}
 	return sessions, nil
+}
+
+
+// enrichActiveSessions attaches the DHCP hostname when RouterOS has one.
+// Hostnames are untrusted, optional client-supplied metadata; an empty value
+// must remain empty rather than being replaced with a guessed device model.
+func (c *routerOSClient) enrichActiveSessions(ctx context.Context, sessions []hotspotActiveSession) []hotspotActiveSession {
+	var leases []map[string]string
+	if err := c.request(ctx, http.MethodGet, "/ip/dhcp-server/lease", nil, &leases); err != nil {
+		return sessions
+	}
+	hostByIP := make(map[string]string, len(leases))
+	for _, lease := range leases {
+		ip := strings.TrimSpace(lease["address"])
+		host := strings.TrimSpace(lease["host-name"])
+		if net.ParseIP(ip) != nil && host != "" {
+			hostByIP[ip] = host
+		}
+	}
+	for i := range sessions {
+		if host := hostByIP[strings.TrimSpace(sessions[i].Address)]; host != "" {
+			sessions[i].HostName = host
+		}
+	}
+	return sessions
 }
