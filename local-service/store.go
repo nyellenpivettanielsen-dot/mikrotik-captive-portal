@@ -213,29 +213,32 @@ func normalizeMAC(mac string) string {
 	return strings.Join(parts, ":")
 }
 
+
 func (s *fileStore) upsertDevice(phone, mac, name string, now time.Time) (account, error) {
 	mac = normalizeMAC(mac)
 	if mac == "" { return account{}, errors.New("MAC inválido") }
 	name = strings.TrimSpace(name)
-	if len(name) > 48 { name = name[:48] }
+	nameRunes := []rune(name)
+	if len(nameRunes) > 48 { name = string(nameRunes[:48]) }
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	acct, ok := s.data.Accounts[phone]
+	old, ok := s.data.Accounts[phone]
 	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
 	for i := range acct.Devices {
 		if acct.Devices[i].MAC == mac {
-			if name != "" { acct.Devices[i].Name = name }
+			// Preserve customer-defined names across later logins.
 			acct.Devices[i].LastSeen = now.UTC()
-			old := s.data.Accounts[phone]
 			s.data.Accounts[phone] = acct
 			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
 			return acct, nil
 		}
 	}
-	if len(acct.Devices) >= 3 { return acct, errors.New("limite de 3 dispositivos atingido") }
+	if len(acct.Devices) >= 3 { return old, errors.New("limite de 3 dispositivos atingido") }
 	if name == "" { name = "Dispositivo " + strconv.Itoa(len(acct.Devices)+1) }
 	acct.Devices = append(acct.Devices, registeredDevice{MAC:mac, Name:name, FirstSeen:now.UTC(), LastSeen:now.UTC()})
-	old := s.data.Accounts[phone]
 	s.data.Accounts[phone] = acct
 	if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
 	return acct, nil
@@ -244,14 +247,16 @@ func (s *fileStore) upsertDevice(phone, mac, name string, now time.Time) (accoun
 func (s *fileStore) renameDevice(phone, mac, name string, now time.Time) (account, error) {
 	mac = normalizeMAC(mac)
 	name = strings.TrimSpace(name)
-	if mac == "" || name == "" || len(name) > 48 { return account{}, errors.New("dados do dispositivo inválidos") }
+	nameRunes := []rune(name)
+	if mac == "" || len(nameRunes) == 0 || len(nameRunes) > 48 { return account{}, errors.New("dados do dispositivo inválidos") }
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	acct, ok := s.data.Accounts[phone]
+	old, ok := s.data.Accounts[phone]
 	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
 	for i := range acct.Devices {
 		if acct.Devices[i].MAC == mac {
-			old := s.data.Accounts[phone]
 			acct.Devices[i].Name = name
 			acct.Devices[i].LastSeen = now.UTC()
 			s.data.Accounts[phone] = acct
@@ -267,11 +272,12 @@ func (s *fileStore) deleteDevice(phone, mac string) (account, error) {
 	if mac == "" { return account{}, errNotFound }
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	acct, ok := s.data.Accounts[phone]
+	old, ok := s.data.Accounts[phone]
 	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
 	for i := range acct.Devices {
 		if acct.Devices[i].MAC == mac {
-			old := s.data.Accounts[phone]
 			acct.Devices = append(acct.Devices[:i], acct.Devices[i+1:]...)
 			s.data.Accounts[phone] = acct
 			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
