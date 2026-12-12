@@ -23,10 +23,16 @@ func (p *paymentClient) baseURLValue() string {
 	return mpBaseURL
 }
 
+func (p *paymentClient) infiniteBaseURLValue() string {
+	if p.infiniteBaseURL != "" { return strings.TrimRight(p.infiniteBaseURL, "/") }
+	return infinitePayCheckoutBase
+}
+
 type paymentClient struct {
 	mu sync.RWMutex
 	token string
 	baseURL string
+	infiniteBaseURL string
 	http *http.Client
 	priceCents int64
 	provider string
