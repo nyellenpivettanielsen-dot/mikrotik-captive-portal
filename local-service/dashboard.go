@@ -70,14 +70,17 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	active, routerErr := a.router.listActiveSessions(ctx)
 	routerOnline := routerErr == nil
 	if active == nil { active = []hotspotActiveSession{} }
+	active = a.router.enrichActiveSessions(ctx, active)
 	now := time.Now().UTC()
 	accounts := a.store.listAccounts()
+	accountByPhone := make(map[string]account, len(accounts))
+	for _, acct := range accounts { accountByPhone[acct.Phone] = acct }
 	accountRows := make([]map[string]any, 0, len(accounts))
 	for _, acct := range accounts {
 		state := "no_plan"
 		if acct.Disabled && !acct.ExpiresAt.IsZero() { state = "blocked" } else if acct.ExpiresAt.After(now) { state = "active" } else if !acct.ExpiresAt.IsZero() { state = "expired" }
 		accountRows = append(accountRows, map[string]any{
-			"phone":acct.Phone,"status":state,"expires_at":acct.ExpiresAt,
+			"phone":acct.Phone,"email":acct.Email,"status":state,"expires_at":acct.ExpiresAt,
 			"devices":acct.Devices,"device_count":len(acct.Devices),
 			"created_at":acct.CreatedAt,"updated_at":acct.UpdatedAt,
 		})
@@ -94,8 +97,33 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionRows := make([]map[string]any, 0, len(active))
 	for _, session := range active {
+		phone := session.User
+		acct, hasAccount := accountByPhone[phone]
+		deviceName := strings.TrimSpace(session.HostName)
+		if hasAccount {
+			for _, registered := range acct.Devices {
+				if registered.MAC == normalizeMAC(session.MAC) && strings.TrimSpace(registered.Name) != "" {
+					deviceName = registered.Name
+					break
+				}
+			}
+		}
+		if deviceName == "" { deviceName = "Não identificado pelo roteador" }
+		ownerStatus := "sem_cadastro_local"
+		ownerEmail := ""
+		if hasAccount {
+			ownerStatus = "conta_local"
+			ownerEmail = acct.Email
+		}
+		if strings.HasPrefix(strings.ToUpper(phone), "T-") {
+			ownerStatus = "janela_pagamento"
+			phone = ""
+			ownerEmail = ""
+		}
 		sessionRows = append(sessionRows, map[string]any{
-			"user":session.User,"ip":session.Address,"mac":normalizeMAC(session.MAC),
+			"user":session.User,"owner_phone":phone,"owner_email":ownerEmail,
+			"owner_status":ownerStatus,"device_name":deviceName,
+			"ip":session.Address,"mac":normalizeMAC(session.MAC),
 			"uptime":session.Uptime,"login_by":session.LoginBy,
 		})
 	}
