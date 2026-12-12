@@ -2,7 +2,7 @@
 
 ## Estado
 
-O código contém portal Hotspot, serviço Go ARMv5, painel administrativo local, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 24h e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
+O código contém portal Hotspot com cadastro e painel do cliente, serviço Go ARMv5, painel administrativo de clientes/sessões/pagamentos, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 24h e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
 
 ## Arquitetura
 
@@ -41,7 +41,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 ## Etapa 2 — diretórios e portal
 
 1. Executar routeros/16-create-local-directories-template.rsc. Detecta flash/ e copia a pasta Hotspot atual sem sobrescrevê-la.
-2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js` e subpastas necessárias. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
+2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `account-portal.js`, `status.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js`, `css/` e demais recursos locais. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html. Preserve páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
 4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo em “Meus aparelhos”.
 5. Não habilitar o método `trial` no perfil Hotspot. ErnestoNet não oferece acesso gratuito; somente usuários provisionados após aprovação do PIX podem entrar.
