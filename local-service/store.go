@@ -28,6 +28,7 @@ type registeredDevice struct {
 
 type account struct {
 	Phone string `json:"phone"`
+	Email string `json:"email,omitempty"`
 	Devices []registeredDevice `json:"devices,omitempty"`
 	PasswordCipher string `json:"password_cipher"`
 	RouterOSUserID string `json:"routeros_user_id"`
