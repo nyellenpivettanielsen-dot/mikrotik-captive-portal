@@ -245,8 +245,8 @@ func (a *app) authenticatedDeviceAccount(w http.ResponseWriter, r *http.Request)
 	req, ok := decodeDeviceCredentials(w, r)
 	if !ok { return account{}, deviceCredentialsRequest{}, false }
 	acct, exists := a.store.getAccount(req.Phone)
-	if !exists || acct.Disabled || !acct.ExpiresAt.After(time.Now().UTC()) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error":"é necessário ter um plano ativo"})
+	if !exists {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"conta não encontrada"})
 		return account{}, deviceCredentialsRequest{}, false
 	}
 	password, err := a.vault.open(acct.PasswordCipher)
