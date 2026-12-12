@@ -14,7 +14,7 @@ Este serviço roda no próprio E50UG. Não há backend externo. O state.json, ro
 
 O painel local está em `/admin`:
 - HTTPS obrigatório;
-- Basic Auth com usuário fixo `admin` e senha forte `ADMIN_PASSWORD` (mínimo 16 caracteres);
+- Basic Auth com usuário configurável `ADMIN_USERNAME` (conta mestre `ernestomasterbo`) e senha `ADMIN_PASSWORD` (mínimo 11 caracteres, derivada com PBKDF2-HMAC-SHA256 e salt aleatório);
 - allowlist `ADMIN_ALLOWED_CIDRS`, limitada a IP/CIDR de gestão;
 - rate limit;
 - validação do token no endpoint `/users/me` antes de salvar;
@@ -36,9 +36,9 @@ A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é 
 
 ## Portal e API
 
-O portal e a API usam o hostname IP Cloud do próprio MikroTik e certificado público Let's Encrypt obtido via ACME DNS-01 no RouterOS. Com DNS name e SSL certificate válidos, o Hotspot anuncia a URL do portal por DHCP; https-redirect=no evita interceptar HTTPS de sites externos. O login.html injeta $(hostname) na URL da API; a origem CORS é PORTAL_ORIGIN=https://<dns-name>. O certificado público é exportado para o Container e renovado via scheduler. A CA interna separada continua protegendo RouterOS REST.
+O portal e a API usam o hostname IP Cloud do próprio MikroTik e certificado público Let's Encrypt obtido via ACME DNS-01 no RouterOS. Com DNS name e SSL certificate válidos, o Hotspot anuncia a URL do portal por DHCP; https-redirect=no evita interceptar HTTPS de sites externos. O login.html injeta $(hostname) na URL da API; a origem CORS é PORTAL_ORIGIN=https://<dns-name>. O portal permite cadastro sem plano, login da conta, consulta do dashboard e criação/recuperação do PIX antes de autenticar o Hotspot. O navegador envia a senha somente por HTTPS e o backend valida cada operação; a senha fica em memória da página enquanto o cliente está logado e não é salva em localStorage. O certificado público é exportado para o Container e renovado via scheduler. A CA interna separada continua protegendo RouterOS REST.
 
-A API deve ser acessível aos clientes apenas na porta encaminhada para o Container. A VETH não deve ser exposta diretamente à WAN.
+A API deve ser acessível aos clientes apenas na porta encaminhada para o Container, inclusive antes da autenticação Hotspot para permitir cadastro e pagamento. O Walled Garden libera somente o IP local do MikroTik na porta TCP/8443; a VETH não deve ser exposta diretamente à WAN. O Mercado Pago continua sendo acessado pelo Container, não pelo cliente.
 
 ## Cobrança, renovação e reversão
 
