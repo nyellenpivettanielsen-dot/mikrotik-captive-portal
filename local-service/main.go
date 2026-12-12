@@ -410,7 +410,9 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	req.Email = strings.TrimSpace(req.Email)
 	req.Phone = normalizePhone(req.Phone)
 	req.CPF = normalizePhone(req.CPF)
-	if !validEmail(req.Email) || !validPhone(req.Phone) || !validCPF(req.CPF) || len(req.Password) < 8 || len(req.Password) > 72 {
+	provider := a.payments.currentProvider()
+	cpfRequired := provider == "mercadopago"
+	if !validEmail(req.Email) || !validPhone(req.Phone) || (cpfRequired && !validCPF(req.CPF)) || len(req.Password) < 8 || len(req.Password) > 72 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"valid email, CPF, Brazilian phone and password (8–72 characters) are required"})
 		return
 	}
@@ -444,7 +446,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not create payment"}); return }
 	passwordCipher, err := a.vault.seal(req.Password)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure account data"}); return }
-	provider := a.payments.currentProvider()
+	provider = a.payments.currentProvider()
 	token := ""
 	tokenCipher := ""
 	providerCredentialCipher := ""
