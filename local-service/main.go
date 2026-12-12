@@ -35,6 +35,7 @@ type app struct {
 	recoverPhoneLimiter *rateLimiter
 	adminLimiter *rateLimiter
 	deviceLimiter *rateLimiter
+	webhookLimiter *rateLimiter
 	createMu sync.Mutex
 	billingMu sync.Mutex
 	lastPrune time.Time
@@ -91,8 +92,20 @@ func main() {
 	priceCents, err := strconv.ParseInt(envOr("PRICE_CENTS", "1500"), 10, 64)
 	if err != nil || priceCents < 100 { log.Fatal("PRICE_CENTS must be an integer of at least 100") }
 	paymentHTTP := &http.Client{Timeout: 12 * time.Second}
+	infiniteHandle, infiniteKeyCipher := store.getInfinitePayConfig()
+	infiniteKey := ""
+	if infiniteKeyCipher != "" {
+		infiniteKey, err = vault.open(infiniteKeyCipher)
+		if err != nil { log.Fatalf("decrypt stored InfinitePay credential: %v", err) }
+	}
+	payments := &paymentClient{
+		token:token, provider:store.getPaymentProvider(), http:paymentHTTP, priceCents:priceCents,
+		infiniteHandle:infiniteHandle, infiniteAPIKey:infiniteKey,
+		infiniteRedirectURL:portalOrigin + "/login.html",
+		infiniteWebhookURL:strings.TrimSpace(os.Getenv("INFINITEPAY_WEBHOOK_URL")),
+	}
 	a := &app{
-		payments: &paymentClient{token: token, http: paymentHTTP, priceCents: priceCents},
+		payments: payments,
 		router: router, vault: vault, store: store,
 		origin: portalOrigin, profile: envOr("HOTSPOT_PROFILE", "plano-24h"),
 		adminUsername: adminUsername, adminPasswordHash: adminPasswordHash, adminPasswordSalt: adminPasswordSalt, adminCIDRs: adminCIDRs,
@@ -102,6 +115,7 @@ func main() {
 		recoverPhoneLimiter: newRateLimiter(5, 15*time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
 		deviceLimiter: newRateLimiter(20, time.Minute),
+		webhookLimiter: newRateLimiter(120, time.Minute),
 		providerChecks: make(map[string]time.Time),
 	}
 	go a.runWorker()
@@ -119,6 +133,8 @@ func main() {
 	mux.HandleFunc("POST /api/v1/payments", a.createPayment)
 	mux.HandleFunc("POST /api/v1/payments/recover", a.recoverPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
+	mux.HandleFunc("POST /api/v1/webhooks/infinitepay", a.infinitePayWebhook)
+	mux.HandleFunc("POST /api/v1/payments/infinitepay/confirm", a.infinitePayReturn)
 	mux.Handle("GET /admin", a.adminOnly(http.HandlerFunc(a.adminPage)))
 	mux.Handle("GET /admin/api/status", a.adminOnly(http.HandlerFunc(a.adminStatus)))
 	mux.Handle("GET /admin/api/overview", a.adminOnly(http.HandlerFunc(a.adminOverview)))
@@ -354,7 +370,8 @@ type createPaymentRequest struct {
 
 func (a *app) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"pix_enabled": a.payments.currentToken() != "",
+		"pix_enabled": a.paymentGatewayConfigured(),
+		"payment_provider":a.payments.currentProvider(),
 		"price_cents": a.payments.priceCents,
 	})
 }
@@ -411,32 +428,52 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not create payment"}); return }
 	passwordCipher, err := a.vault.seal(req.Password)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure account data"}); return }
-	token := a.payments.currentToken()
-	if token == "" {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago ainda não foi configurado pelo administrador"})
+	provider := a.payments.currentProvider()
+	token := ""
+	tokenCipher := ""
+	providerCredentialCipher := ""
+	providerHandle := ""
+	mpAccountID := int64(0)
+	if provider == "mercadopago" {
+		token = a.payments.currentToken()
+		if token == "" {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago ainda não foi configurado pelo administrador"})
+			return
+		}
+		tokenCipher, err = a.vault.seal(token)
+		if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
+		mpAccountID = a.store.getMPAccountID()
+		if mpAccountID == 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			accountInfo, validationErr := a.payments.validateToken(ctx, token)
+			cancel()
+			if validationErr != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago credential could not be validated"})
+				return
+			}
+			mpAccountID = accountInfo.ID
+			if err := a.store.setMPAccountID(mpAccountID); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not save Mercado Pago account identity"})
+				return
+			}
+		}
+	} else if provider == "infinitepay" {
+		providerHandle, token = a.payments.infinitePayConfig()
+		if providerHandle == "" || token == "" {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"InfinitePay ainda não foi configurada pelo administrador"})
+			return
+		}
+		providerCredentialCipher, err = a.vault.seal(token)
+		if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível proteger a credencial InfinitePay"}); return }
+	} else {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"provedor de pagamento não suportado"})
 		return
-	}
-	tokenCipher, err := a.vault.seal(token)
-	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
-	mpAccountID := a.store.getMPAccountID()
-	if mpAccountID == 0 {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		accountInfo, validationErr := a.payments.validateToken(ctx, token)
-		cancel()
-		if validationErr != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago credential could not be validated"})
-			return
-		}
-		mpAccountID = accountInfo.ID
-		if err := a.store.setMPAccountID(mpAccountID); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not save Mercado Pago account identity"})
-			return
-		}
 	}
 	now := time.Now().UTC()
 	intent := order{
 		PublicID:publicID, Phone:req.Phone, Email:req.Email,
 		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher, MPAccountID:mpAccountID,
+		Provider:provider, ProviderCredentialCipher:providerCredentialCipher, ProviderHandle:providerHandle,
 		Status:"creating", AmountCents:a.payments.priceCents,
 		CreatedAt:now, UpdatedAt:now,
 	}
@@ -453,6 +490,9 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	created.PasswordCipher = passwordCipher
 	created.MPTokenCipher = tokenCipher
 	created.MPAccountID = mpAccountID
+	created.Provider = provider
+	created.ProviderCredentialCipher = providerCredentialCipher
+	created.ProviderHandle = providerHandle
 	if err := a.store.put(created); err != nil {
 		log.Printf("payment persistence failed for reference %s", publicID)
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
@@ -462,12 +502,44 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) tokenForOrder(o order) (string, error) {
+	if o.Provider == "infinitepay" {
+		if o.ProviderCredentialCipher != "" { return a.vault.open(o.ProviderCredentialCipher) }
+		_, cipher := a.store.getInfinitePayConfig()
+		if cipher == "" { return "", errors.New("InfinitePay credential unavailable") }
+		return a.vault.open(cipher)
+	}
 	if o.MPTokenCipher == "" { return a.payments.currentToken(), nil }
 	return a.vault.open(o.MPTokenCipher)
 }
 
+func (a *app) paymentGatewayConfigured() bool {
+	switch a.payments.currentProvider() {
+	case "mercadopago": return a.payments.currentToken() != ""
+	case "infinitepay":
+		handle, key := a.payments.infinitePayConfig()
+		return handle != "" && key != ""
+	default: return false
+	}
+}
+
+func (a *app) providerStatus(ctx context.Context, o order) (string, time.Time, error) {
+	if o.Provider == "infinitepay" {
+		if o.ProviderSlug == "" || o.TransactionNSU == "" { return "pending", time.Time{}, nil }
+		handle, key, err := a.infinitePayCredentialsForOrder(o)
+		if err != nil { return "", time.Time{}, err }
+		paid, err := a.payments.checkInfinitePay(ctx, handle, key, o.PublicID, o.TransactionNSU, o.ProviderSlug, o.AmountCents)
+		if err != nil { return "", time.Time{}, err }
+		if paid { return "approved", time.Now().UTC(), nil }
+		return "pending", time.Time{}, nil
+	}
+	token, err := a.tokenForOrder(o)
+	if err != nil { return "", time.Time{}, err }
+	return a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
+}
+
 func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	if o.Status != "creating" || o.ProviderID != "" { return o, nil }
+	if o.Provider == "infinitepay" { return o, nil }
 	token, err := a.tokenForOrder(o)
 	if err != nil { return o, err }
 	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token)
@@ -542,14 +614,11 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 		o, _ = a.store.get(o.PublicID)
 	}
 	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) && o.ProviderID != "" {
-		token, tokenErr := a.tokenForOrder(o)
-		if tokenErr == nil {
-			status, approvedAt, statusErr := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
-			if statusErr == nil {
-				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
-				_ = a.applyProviderStatus(ctx, o, status, approvedAt)
-			}
-		}
+		status, approvedAt, statusErr := a.providerStatus(ctx, o)
+		if statusErr == nil {
+			if status == "pending" && o.Provider == "mercadopago" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+			_ = a.applyProviderStatus(ctx, o, status, approvedAt)
+		} else { a.markProviderChecked(o.PublicID, time.Now().UTC()) }
 		o, _ = a.store.get(o.PublicID)
 	}
 	if o.Status == "creation_failed" || o.Status == "expired" || o.Status == "rejected" || o.Status == "refunded" {
@@ -586,18 +655,13 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) {
-		token, tokenErr := a.tokenForOrder(o)
-		if tokenErr == nil && o.ProviderID != "" {
-			status, approvedAt, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
-			if statusErr == nil {
-				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
-				_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
-				o, _ = a.store.get(o.PublicID)
-			} else {
-				a.markProviderChecked(o.PublicID, time.Now().UTC())
-			}
-		}
+	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) && o.ProviderID != "" {
+		status, approvedAt, statusErr := a.providerStatus(r.Context(), o)
+		if statusErr == nil {
+			if status == "pending" && o.Provider == "mercadopago" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+			_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
+			o, _ = a.store.get(o.PublicID)
+		} else { a.markProviderChecked(o.PublicID, time.Now().UTC()) }
 	}
 	if o.Status == "approved" && !o.Provisioned {
 		if err := a.provisionOrder(r.Context(), o); err != nil { log.Printf("Hotspot provisioning retry pending for payment %s", o.PublicID) }
@@ -746,18 +810,11 @@ func (a *app) reconcile(ctx context.Context) {
 			}
 		}
 		if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, now) && o.ProviderID != "" {
-			token, err := a.tokenForOrder(o)
-			if err == nil {
-				status, approvedAt, err := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
-				if err == nil {
-					if status == "pending" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
-					_ = a.applyProviderStatus(ctx, o, status, approvedAt)
-					o.Status = status
-					o.LastProviderCheckAt = now
-				} else {
-					a.markProviderChecked(o.PublicID, now)
-				}
-			}
+			status, approvedAt, statusErr := a.providerStatus(ctx, o)
+			if statusErr == nil {
+				if status == "pending" && o.Provider == "mercadopago" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
+				_ = a.applyProviderStatus(ctx, o, status, approvedAt)
+			} else { a.markProviderChecked(o.PublicID, now) }
 		}
 		latest, err := a.store.get(o.PublicID)
 		if err != nil { continue }
