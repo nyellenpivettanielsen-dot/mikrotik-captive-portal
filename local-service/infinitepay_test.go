@@ -24,7 +24,10 @@ func TestInfinitePayCreateLinkUsesServerPriceAndSinglePayment(t *testing.T) {
 		if options["single_payment"] != true { t.Fatal("checkout link must be single payment") }
 		if !strings.Contains(options["valid_until"].(string), "T") { t.Fatal("checkout link must have an expiry") }
 		if body["redirect_url"] != "https://portal.example/login.html" { t.Fatalf("redirect URL missing: %#v", body) }
-		if body["webhook_url"] != "https://portal.example:8444/api/v1/webhooks/infinitepay" { t.Fatalf("webhook URL missing: %#v", body) }
+		webhook := body["webhook"].(map[string]any)
+		if webhook["url"] != "https://portal.example:8444/api/v1/webhooks/infinitepay" { t.Fatalf("webhook URL missing: %#v", webhook) }
+		events := webhook["events"].([]any)
+		if len(events) != 4 { t.Fatalf("expected paid, settled, refunded and canceled events: %#v", events) }
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"url":"https://checkout.infinitepay.io/pay/test"}`))
 	}))
