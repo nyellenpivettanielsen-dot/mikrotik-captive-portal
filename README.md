@@ -37,7 +37,7 @@ O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik 
 ## Estrutura
 
 - `local-service/`: backend Go, painel administrativo embutido e imagem ARMv5.
-- `hotspot/`: portal de cadastro/login, painel do cliente, status da conexão e checkout Pix.
+- `hotspot/`: portal de cadastro/login, painel do cliente, status da conexão, página de degustação e checkout Pix.
 - `routeros/21-trial-10min-template.rsc`: configuração da degustação de 10 minutos por MAC (ajustar o Server Profile real antes de executar).
 - `routeros/`: scripts de diagnóstico, perfis e backup USB.
 - `docs/INTERNAL-NAND-DEPLOYMENT.md`: arquitetura com NAND local e USB apenas para backup.
