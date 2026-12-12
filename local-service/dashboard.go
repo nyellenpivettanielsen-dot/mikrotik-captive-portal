@@ -143,9 +143,9 @@ func (a *app) adminReleaseAccount(w http.ResponseWriter, r *http.Request) {
 	if !ok { writeJSON(w,http.StatusNotFound,map[string]string{"error":"cliente não encontrado"}); return }
 	now := time.Now().UTC()
 	if !acct.ExpiresAt.After(now) {
-		base := now
-		if acct.ManualUntil.After(base) { base=acct.ManualUntil }
-		acct.ManualUntil=base.Add(24*time.Hour)
+		manualID, err := randomID()
+		if err != nil { writeJSON(w,http.StatusInternalServerError,map[string]string{"error":"não foi possível criar a liberação administrativa"}); return }
+		acct.Grants = append(acct.Grants,paymentGrant{PaymentID:"admin-"+manualID,ApprovedAt:now,Manual:true})
 		acct.ExpiresAt,acct.LastPaymentID=recomputeExpiry(acct)
 	}
 	password,err := a.vault.open(acct.PasswordCipher)
