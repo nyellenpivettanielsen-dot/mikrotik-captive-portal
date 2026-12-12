@@ -43,7 +43,7 @@ function pill(v){var names={active:"Ativo",expired:"Vencido",blocked:"Bloqueado"
 function table(headers,rows){if(!rows.length)return '<p class="muted">Nenhum registro.</p>';return '<table><thead><tr>'+headers.map(function(h){return "<th>"+h+"</th>";}).join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table>';}
 function render(){
 if(!data)return;
-document.getElementById("connection").textContent="MikroTik conectado";
+document.getElementById("connection").textContent=data.router_online?"MikroTik conectado":"MikroTik sem comunicação";
 document.getElementById("stats").innerHTML=[
 ["Clientes cadastrados",data.summary.customers],["Conectados agora",data.summary.connected],["Cobranças registradas",data.summary.payments],["PIX",data.pix_configured?"Configurado":"Pendente"]
 ].map(function(x){return '<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>';}).join("");
@@ -55,7 +55,7 @@ var orderRows=orders.map(function(o){return "<tr><td>"+o.phone+"</td><td>"+pill(
 var tbl=table(["Telefone","Status","Valor","Criado em","Aprovado em","Liberado"],orderRows);
 document.getElementById("payment-table").innerHTML=tbl;document.getElementById("recent").innerHTML=tbl;
 }
-function refresh(){show("Atualizando informações…");request("/admin/api/overview").then(function(v){data=v;render();show("Dados atualizados. A confirmação de pagamentos é feita pelo serviço local.", "ok");}).catch(function(e){show(e.message,"error");document.getElementById("connection").textContent="Sem comunicação";});}
+function refresh(){show("Atualizando informações…");request("/admin/api/overview").then(function(v){data=v;render();show(data.router_online?"Dados atualizados. A confirmação de pagamentos é feita pelo serviço local.":"Dados locais atualizados; o MikroTik não respondeu, então as conexões atuais podem estar desatualizadas.", data.router_online?"ok":"error");}).catch(function(e){show(e.message,"error");document.getElementById("connection").textContent="Sem comunicação";});}
 document.querySelectorAll("[data-tab]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("[data-tab]").forEach(function(x){x.classList.toggle("active",x===b);});document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("active",p.id===b.dataset.tab);});});});
 document.getElementById("refresh").addEventListener("click",refresh);
 document.addEventListener("click",function(e){var b=e.target.closest("[data-action]");if(!b)return;var action=b.dataset.action,phone=b.dataset.phone;var promptText=action==="block"?"Bloquear e desconectar "+phone+"?":"Liberar "+phone+"? Se estiver vencido, será concedida cortesia de 24 horas.";if(!window.confirm(promptText))return;b.disabled=true;request("/admin/api/accounts/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:phone})}).then(function(){show(action==="block"?"Cliente bloqueado.":"Acesso liberado.", "ok");refresh();}).catch(function(e){show(e.message,"error");}).finally(function(){b.disabled=false;});});
