@@ -1,4 +1,4 @@
-# MikroTik Hotspot Pix — E50UG / RouterOS v7
+# ErnestoNet — Hotspot PIX para MikroTik hEX (E50UG)
 
 Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX Refresh). O objetivo é manter portal, serviço, cadastro, estado e controle de acesso no próprio MikroTik. O USB fica reservado exclusivamente para backup.
 
@@ -9,12 +9,17 @@ Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX
 - Root-dir, estado e certificados na NAND interna, sujeito à medição de espaço e ao risco de desgaste.
 - USB exclusivamente para backup.
 - Plano R$ 15,00 por 24 horas corridas.
-- Até 3 sessões simultâneas por usuário.
+- Até 3 dispositivos cadastrados permanentemente por conta, identificados por MAC, e até 3 sessões simultâneas.
+- Sem limitação artificial de velocidade ou franquia de dados.
 - Sem limite de banda imposto pelo perfil do projeto.
 - Trial de 10 minutos, reset em 1 dia.
 - Cadastro/login por telefone e senha; renovação com a mesma identidade.
 - Mercado Pago Pix com confirmação consultada pelo backend.
 - Painel administrativo local para trocar Access Token, restrito por senha e IP.
+
+## Dispositivos do cliente
+
+Após um login pago bem-sucedido, o serviço consulta a sessão ativa no RouterOS e vincula o MAC observado à conta. O limite é de três MACs persistentes, e não apenas três sessões abertas. O hostname da concessão DHCP é usado como nome quando disponível; caso contrário, o portal atribui um nome genérico que o cliente pode alterar. O cliente também pode remover um aparelho antigo para liberar uma vaga. Celulares que usam MAC privado/aleatório podem apresentar outro identificador e precisar de novo cadastro.
 
 ## Estado técnico
 
