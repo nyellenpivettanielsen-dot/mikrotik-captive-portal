@@ -45,7 +45,7 @@ O cabo do provedor pode entrar na ether1 (PoE IN), mas não presumir WAN/LAN. Co
 - Degustação RouterOS de 10 minutos por MAC, com reset em 3650 dias.
 - Rotação de token consciente da conta: pedidos da mesma conta são atualizados; pedidos de outra conta mantêm token anterior cifrado.
 - Preflight somente leitura ampliado.
-- Templates RouterOS 01–16 para perfil pago, trial de 10 minutos, device-mode, VETH/NAT, REST, NTP, IP Cloud ACME, HTTPS e refresh do certificado.
+- Templates RouterOS para perfil pago, trial de 10 minutos (script 21), device-mode, VETH/NAT, REST, NTP, IP Cloud ACME, HTTPS e refresh do certificado.
 - Modelo de backup criptografado para USB.
 
 ## O que ainda depende do aparelho
