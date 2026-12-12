@@ -3,7 +3,7 @@
 
 :global hotspotPixPrice "15.00"
 :global hotspotPixCurrency "BRL"
-:global hotspotPixPlanDuration "24h"
+:global hotspotPixPlanDuration "30d"
 :global hotspotPixSharedUsers 3
 :global hotspotPixTrialDuration "10m"
 :global hotspotPixTrialReset "1d"

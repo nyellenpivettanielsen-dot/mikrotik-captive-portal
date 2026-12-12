@@ -3,7 +3,7 @@
 # Faça backup: /export file=before-hotspot-pix
 # Sem rate-limit = sem limite de banda imposto por este perfil.
 
-:local profileName "plano-24h"
+:local profileName "plano-30d"
 
 :if ([:len [/ip hotspot user profile find where name=$profileName]] = 0) do={
     /ip hotspot user profile add name=$profileName shared-users=3 session-timeout=0s add-mac-cookie=no comment="Hotspot Pix - 3 sessoes - sem rate limit"
