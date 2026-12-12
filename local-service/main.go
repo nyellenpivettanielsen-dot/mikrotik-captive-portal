@@ -447,6 +447,10 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	passwordCipher, err := a.vault.seal(req.Password)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure account data"}); return }
 	provider = a.payments.currentProvider()
+	if provider == "mercadopago" && !validCPF(req.CPF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"CPF válido é obrigatório para pagamento pelo Mercado Pago"})
+		return
+	}
 	token := ""
 	tokenCipher := ""
 	providerCredentialCipher := ""
