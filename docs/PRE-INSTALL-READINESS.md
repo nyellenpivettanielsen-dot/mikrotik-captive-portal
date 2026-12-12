@@ -38,13 +38,14 @@ O cabo do provedor pode entrar na ether1 (PoE IN), mas não presumir WAN/LAN. Co
 
 ## O que já foi desenvolvido no GitHub
 
-- Portal em português, login CHAP, cadastro/renovação e checkout Pix.
+- Portal em português com cadastro independente, login da conta, painel do cliente, checkout PIX e página de status após conexão.
 - Serviço Go ARMv5 local, QR/copia e cola, consulta server-side, provisionamento REST e vencimento absoluto.
 - Ledger de créditos de 24h e reconciliação periódica de reembolso/chargeback.
-- Painel /admin para validar e trocar Access Token, protegido por HTTPS, senha e allowlist de IP.
+- Painel /admin com clientes, conexões, cobranças, bloqueio/liberação e configuração do Access Token, protegido por HTTPS, usuário/senha e allowlist de IP.
+- Degustação RouterOS de 10 minutos por MAC, com reset em 3650 dias.
 - Rotação de token consciente da conta: pedidos da mesma conta são atualizados; pedidos de outra conta mantêm token anterior cifrado.
 - Preflight somente leitura ampliado.
-- Templates RouterOS 01–15 para perfil, Trial, device-mode, VETH/NAT, REST, NTP, IP Cloud ACME, HTTPS e refresh do certificado.
+- Templates RouterOS 01–16 para perfil pago, trial de 10 minutos, device-mode, VETH/NAT, REST, NTP, IP Cloud ACME, HTTPS e refresh do certificado.
 - Modelo de backup criptografado para USB.
 
 ## O que ainda depende do aparelho
