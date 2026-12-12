@@ -243,6 +243,7 @@ func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
 	if notice.Event == "" { notice.Event = notice.EventType }
 	if notice.Event == "" { notice.Event = notice.Type }
 	if notice.Event == "" { notice.Event = r.Header.Get("X-InfinitePay-Event") }
+	notice.Event = strings.ToLower(strings.TrimSpace(notice.Event))
 	orderNSU := strings.TrimSpace(notice.OrderNSU)
 	if orderNSU == "" { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"order_nsu ausente"}); return }
 	o, err := a.store.get(orderNSU)
