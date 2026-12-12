@@ -19,18 +19,21 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Confirmar NTP, relógio e fuso.
 - [ ] Testar backup/restauração do banco JSON e da chave AES juntos.
 
-## B. Portal e autenticação
-- [ ] Testar login CHAP e redirecionamento.
+## B. Portal, cadastro e autenticação
+- [ ] Testar cadastro independente da compra (telefone, e-mail e senha), sem liberar internet.
+- [ ] Testar login da conta e exibição do painel com estado do plano, vencimento, tempo restante e aparelhos.
+- [ ] Testar login CHAP e redirecionamento para o painel de status após autenticação.
 - [ ] Confirmar normalização do telefone em dígitos.
 - [ ] Testar senha incorreta e mensagens.
 - [ ] Confirmar arquivos JS/CSS locais.
 - [ ] Confirmar que o checkout permanece desabilitado sem token Mercado Pago no painel e habilita após configuração válida.
 - [ ] Confirmar que REST/Winbox/SSH não são acessíveis pela rede de clientes.
 
-## C. Bloqueio por pagamento
+## C. Degustação e bloqueio por pagamento
 - [ ] Confirmar que o perfil Hotspot não habilita o método `trial`.
 - [ ] Confirmar que não existe botão ou URL de acesso gratuito no portal.
-- [ ] Confirmar que usuário não provisionado não consegue autenticar.
+- [ ] Confirmar que usuário cadastrado sem plano não consegue autenticar no Hotspot.
+- [ ] Confirmar que o trial expirado retorna ao portal e exige pagamento.
 - [ ] Confirmar que pagamento pendente, rejeitado ou expirado não cria usuário Hotspot.
 - [ ] Confirmar que acesso vencido é desativado e desconectado pelo worker.
 
@@ -69,7 +72,7 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Testar duas tentativas simultâneas para o mesmo telefone.
 - [ ] Testar que a senha errada não renova a conta.
 
-## G. Segurança e operação
+## G. Painéis e administração\n- [ ] Confirmar que o painel do cliente mostra conta, status, vencimento, tempo restante e até três aparelhos.\n- [ ] Confirmar que o cliente consegue renomear/remover aparelho com senha.\n- [ ] Confirmar que o painel administrativo lista todos os clientes, conexões e cobranças.\n- [ ] Testar bloqueio e desconexão pelo administrador.\n- [ ] Testar liberação manual de 24 horas para conta vencida e reativação de conta bloqueada.\n- [ ] Confirmar configuração do Access Token Mercado Pago no painel administrativo.\n\n## H. Segurança e operação
 - [ ] Restringir REST por HTTPS, certificado, IP do container e firewall.
 - [ ] Confirmar usuário REST sem grupo full e sem acesso Winbox/SSH.
 - [ ] Confirmar que Access Token e senha REST não aparecem em logs/HTML/JS/Git.
