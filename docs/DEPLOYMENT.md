@@ -2,7 +2,7 @@
 
 ## Estado
 
-O código contém portal Hotspot com cadastro e painel do cliente, serviço Go ARMv5, painel administrativo de clientes/sessões/pagamentos, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 24h e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
+O código contém portal Hotspot com cadastro e painel do cliente, serviço Go ARMv5, painel administrativo com identidade real de clientes/dispositivos/sessões/pagamentos, Mercado Pago Pix, InfinitePay Checkout, confirmação server-side, provisionamento e ledger de 24h. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
 
 ## Arquitetura
 
@@ -19,7 +19,7 @@ Roteador Wi-Fi em AP/Bridge — sem DHCP/NAT próprios
 Clientes
 ```
 
-Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. USB é somente backup. Mercado Pago, IP Cloud/Let's Encrypt, DNS e NTP são serviços externos inevitáveis; não existe VPS ou banco de aplicação externo.
+Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. USB é somente backup. Mercado Pago/InfinitePay, IP Cloud/Let's Encrypt, DNS e NTP são serviços externos inevitáveis; não existe VPS ou banco de aplicação externo.
 
 ## Etapa 0 — preservar e diagnosticar
 
@@ -44,7 +44,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `account-portal.js`, `status.html`, `trial.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js`, `css/` e demais recursos locais. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html. Preserve páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
 4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo no painel da conta.
-5. Não habilitar `trial` manualmente nesta etapa. Depois de criar o servidor Hotspot na etapa 6, executar `routeros/21-trial-10min-template.rsc`; ele ativa 10 minutos por MAC e reset de 3650 dias.
+5. Não habilitar `trial` manualmente nesta etapa. Depois de criar o servidor Hotspot na etapa 6, executar `routeros/21-trial-10min-template.rsc`; ele ativa a janela de pagamento de 10 minutos por MAC e reset de 3650 dias. Não é degustação nem crédito de 24h.
 
 ## Etapa 3 — relógio e certificado público
 
@@ -56,7 +56,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 
 ## Etapa 4 — rede privada e REST
 
-1. Conferir LAN, WAN e endereços antes do template 08. Ele cria VETH/bridge privada 172.31.255.0/29, NAT e encaminhamento da API local.
+1. Conferir LAN, WAN e endereços antes do template 08. Ele cria VETH/bridge privada 172.31.255.0/29, NAT, encaminhamento da API local 8443 e encaminhamento WAN isolado da porta 8444 para o webhook InfinitePay.
 2. Executar routeros/09-rest-certificate-template.rsc. Cria CA/certificado interno para Container → RouterOS REST e exporta somente a CA pública para appRoot/certs/router-ca.crt.
 3. Executar routeros/10-rest-user-template.rsc. Usuário dedicado e serviço www-ssl limitado ao VETH; API, API-SSL, FTP, Telnet e WWW desativados.
 4. Executar routeros/14-export-api-cert-template.rsc. Exporta api.crt/api.key para appRoot/certs e reinicia Container somente quando fingerprint mudar.
@@ -67,7 +67,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Baixar o artefato `hotspot-pix-armv5-experimental` no [GitHub Actions run #420](https://github.com/nyellenpivettanielsen-dot/mikrotik-captive-portal/actions/runs/47596661589), extrair `hotspot-pix-armv5.tar` e enviá-lo para appRoot/hotspot-pix-armv5.tar. O artefato expira em 05/01/2027; pode ser reconstruído pelo CI.
 2. Executar routeros/18-create-local-container-template.rsc depois de preencher localmente os placeholders.
 3. O template usa sintaxe RouterOS 7.20.8: /container/mounts add name=..., propriedade mounts= e envlists=. Não usar mountlists= de versões posteriores.
-4. O serviço usa mounts NAND appRoot/data → /var/lib/hotspot e appRoot/certs → /certs. O MP Access Token não fica no envlist; configurar pelo painel /admin depois do primeiro start.
+4. O serviço usa mounts NAND appRoot/data → /var/lib/hotspot e appRoot/certs → /certs. Tokens e API Keys não ficam no envlist; configurar o provedor ativo pelo painel /admin depois do primeiro start.
 5. A senha REST, DATA_ENCRYPTION_KEY, ADMIN_PASSWORD e ADMIN_ALLOWED_CIDRS são segredos locais; nunca enviar ao GitHub ou chat.
 6. Aguardar importação terminar com status=stopped e executar routeros/19-start-local-container-template.rsc.
 7. Confirmar status=running e https://<dns-name-ip-cloud>:8443/healthz.
@@ -75,14 +75,18 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 ## Etapa 6 — configuração e teste
 
 1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
-2. Acessar /admin a partir do IP administrativo permitido e inserir Access Token Mercado Pago de teste.
+2. Acessar /admin a partir do IP administrativo permitido e configurar Mercado Pago (Access Token) ou InfinitePay (InfiniteTag e API Key). O provedor salvo por último fica ativo.
 3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
-4. Executar `routeros/21-trial-10min-template.rsc` para ativar a degustação de 10 minutos por MAC (aproximadamente uma vez por aparelho).
-5. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, cadastro, painel do cliente, login pago, bloqueio de conta sem pagamento, PIX de teste, recuperação da cobrança, aprovação, renovação, 3 sessões, trial e vencimento.
+4. Executar `routeros/21-trial-10min-template.rsc` para ativar a janela temporária de pagamento de 10 minutos por MAC (aproximadamente uma vez por aparelho).
+5. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, cadastro com nome, painel do cliente, identificação de MAC/IP/hostname, login pago, janela de pagamento, Mercado Pago em sandbox e, se escolhido, InfinitePay com transação real de baixo valor (não existe sandbox).
 6. Aprovar todos os testes de aceitação.
 7. Somente depois conectar roteador Wi-Fi em AP/Bridge.
 
 Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.
+
+## Webhook InfinitePay e CGNAT
+
+O Container escuta o webhook em HTTPS TCP/8444 com um handler isolado que não expõe /admin nem as APIs de cliente. O template 08 encaminha somente essa porta da WAN. A URL padrão é `https://<dns-name-ip-cloud>:8444/api/v1/webhooks/infinitepay`; pode ser substituída por `INFINITEPAY_WEBHOOK_URL`. Confirme de uma rede externa que a porta está alcançável. Se a operadora usar CGNAT, a notificação de entrada não chegará; o comprador precisa retornar ao portal depois de pagar para que o backend consulte `/payment_check`. O aviso de estorno InfinitePay é unsigned e fica para revisão administrativa, não deve ser tratado como prova isolada.
 
 ## Backup USB
 
@@ -96,7 +100,7 @@ routeros/06-usb-backup-template.rsc copia backup RouterOS criptografado, rootfs,
 - certificado IP Cloud emitido e exportado;
 - IP administrativo separado dos clientes;
 - restauração do backup USB;
-- testes reais de queda de energia, reboot, NTP, Mercado Pago e chargeback.
+- testes reais de queda de energia, reboot, NTP, Mercado Pago, InfinitePay, webhook público/CGNAT e chargeback.
 
 A NAND interna contraria a recomendação do fabricante e pode sofrer desgaste; o RouterOS pode atrasar gravações por até cerca de 40 segundos. Alimentação estável/UPS é recomendada. Se a margem de armazenamento for insegura, parar.
 
