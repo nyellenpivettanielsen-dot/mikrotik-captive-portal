@@ -1,36 +1,67 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ErnestoNet — Administração</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ErnestoNet — Painel administrativo</title>
 <style>
-:root{color-scheme:light;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f6f8;color:#17202a}
-*{box-sizing:border-box}body{margin:0;padding:24px}.wrap{max-width:620px;margin:36px auto;background:#fff;border:1px solid #dfe5eb;border-radius:14px;padding:26px;box-shadow:0 8px 28px #17202a12}
-h1{font-size:23px;margin:0 0 8px}p{line-height:1.5;color:#52606d}.status{padding:12px;border-radius:8px;background:#f1f5f9;margin:18px 0;white-space:pre-wrap}
-label{display:block;font-weight:600;margin:18px 0 7px}input{width:100%;padding:13px;border:1px solid #cbd5df;border-radius:8px;font:inherit}
-button{margin-top:14px;padding:12px 18px;border:0;border-radius:8px;background:#155eef;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
-small{display:block;margin-top:16px;color:#667085;line-height:1.5}.error{color:#b42318}.ok{color:#067647}
+:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#152238;background:#f3f6fa}*{box-sizing:border-box}body{margin:0}.top{background:#10233e;color:white;padding:20px max(20px,calc((100vw - 1180px)/2));display:flex;justify-content:space-between;align-items:center}.top h1{margin:0;font-size:22px}.top small{color:#b9c8dc}.shell{max-width:1180px;margin:24px auto;padding:0 18px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tabs button,.action{border:0;border-radius:9px;padding:11px 15px;background:#e4ebf3;color:#1c3555;font-weight:700;cursor:pointer}.tabs button.active{background:#1c4e80;color:#fff}.panel{display:none}.panel.active{display:block}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.stat,.card{background:white;border:1px solid #dce4ee;border-radius:13px;padding:16px}.stat small{color:#64748b}.stat strong{display:block;font-size:27px;margin-top:6px}.card{margin:12px 0;overflow:auto}.card h2{font-size:17px;margin:0 0 12px}.muted{color:#64748b}.status{padding:12px;border-radius:9px;background:#eaf0f7;margin:12px 0;white-space:pre-wrap}.error{color:#a32626;background:#fff0f0}.ok{color:#12643b;background:#eaf8ef}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e6ebf1;font-size:13px;vertical-align:top}th{color:#5b6b80}.pill{display:inline-block;padding:4px 8px;border-radius:30px;background:#edf2f7;font-size:12px}.pill.active{background:#e4f6eb;color:#12643b}.pill.pending{background:#fff4db;color:#8b5a00}.pill.blocked,.pill.expired{background:#fee9e9;color:#a32626}label{display:block;font-weight:650;margin:13px 0 6px}input{width:100%;max-width:560px;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.primary{background:#1c4e80;color:white}.danger{background:#9f3030;color:white}.action{margin:2px;padding:7px 9px}.hint{font-size:13px;color:#66758a;line-height:1.5}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar button{padding:9px 12px}.hidden{display:none}@media(max-width:650px){.top{padding:16px 18px}.shell{margin:16px auto}.stat strong{font-size:23px}}
 </style>
 </head>
-<body><main class="wrap">
-<h1>ErnestoNet — Administração</h1>
-<p>Área restrita. A credencial é validada diretamente no Mercado Pago e armazenada cifrada no MikroTik. O token nunca é exibido novamente.</p>
-<div id="status" class="status">Verificando conta Mercado Pago…</div>
-<form id="token-form">
-<label for="token">Novo Access Token</label>
-<input id="token" name="token" type="password" autocomplete="new-password" minlength="20" maxlength="500" required placeholder="Cole o Access Token privado">
-<button id="save" type="submit">Validar e salvar conta</button>
-</form>
-<small>Ao trocar de conta, cobranças antigas continuam usando o token anterior cifrado. Não revogue esse token enquanto existirem cobranças ou período de reconciliação pendente. Use credenciais de teste durante a homologação. Não compartilhe o token. O acesso a esta página também depende da lista de IPs administrativos configurada no serviço.</small>
+<body>
+<header class="top"><div><h1>ErnestoNet</h1><small>Painel de administração</small></div><small id="connection">Conectando ao MikroTik…</small></header>
+<main class="shell">
+<nav class="tabs">
+<button class="active" data-tab="overview">Visão geral</button>
+<button data-tab="customers">Clientes</button>
+<button data-tab="sessions">Conectados</button>
+<button data-tab="payments">Pagamentos</button>
+<button data-tab="settings">Meio de pagamento</button>
+</nav>
+<div id="message" class="status">Carregando dados do roteador…</div>
+<section id="overview" class="panel active">
+<div class="grid" id="stats"></div>
+<div class="card"><div class="toolbar"><h2>Últimas movimentações de pagamento</h2><button class="action" id="refresh">Atualizar</button></div><div id="recent"></div></div>
+</section>
+<section id="customers" class="panel"><div class="card"><h2>Cadastro de clientes</h2><p class="hint">Bloquear desconecta o cliente e impede novos logins. Liberar concede 24 horas de cortesia se o plano estiver vencido; se ainda estiver válido, apenas reativa a conta.</p><div id="customer-table"></div></div></section>
+<section id="sessions" class="panel"><div class="card"><h2>Dispositivos conectados agora</h2><div id="session-table"></div></div></section>
+<section id="payments" class="panel"><div class="card"><h2>Histórico de cobranças</h2><div id="payment-table"></div></div></section>
+<section id="settings" class="panel">
+<div class="card"><h2>Mercado Pago — PIX</h2><p class="hint">Informe o Access Token privado. A credencial será validada e armazenada cifrada no roteador. Use primeiro as credenciais de teste.</p><div id="mp-status" class="status">Verificando configuração…</div><form id="token-form"><label for="token">Access Token</label><input id="token" type="password" autocomplete="new-password" minlength="20" maxlength="500" required placeholder="APP_USR-… ou TEST-…"><button class="action primary" type="submit">Validar e salvar</button></form></div>
+<div class="card"><h2>Plano comercial</h2><p>Plano atual: <strong>R$ 15,00 por 24 horas</strong></p><p class="hint">A alteração do preço será disponibilizada em uma etapa própria, para evitar divergência entre a cobrança e o provisionamento.</p></div>
+<div class="card"><h2>Acesso administrativo</h2><p class="hint">Usuário e senha mestres são definidos nas variáveis do Container. O painel também exige que o IP de origem esteja na lista ADMIN_ALLOWED_CIDRS.</p></div>
+</section>
 </main>
 <script>
 (function(){
 "use strict";
-var status=document.getElementById("status"),form=document.getElementById("token-form"),token=document.getElementById("token"),save=document.getElementById("save");
-function show(text,kind){status.textContent=text;status.className="status "+(kind||"");}
-function request(url,options){return fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{})).then(function(r){return r.json().catch(function(){return {};}).then(function(data){if(!r.ok)throw new Error(data.error||"Falha na operação");return data;});});}
-request("/admin/api/status").then(function(data){if(!data.configured){show("Mercado Pago ainda não configurado. Informe abaixo o Access Token de teste para concluir a configuração inicial.","warn");return;}show("Conta conectada e credencial válida.\nID da conta: "+data.account_id+"\nApelido: "+(data.nickname||"não informado")+"\nPreço: R$ "+(data.price_cents/100).toFixed(2).replace(".",",")+" / 24 horas","ok");}).catch(function(e){show(e.message,"error");});
-form.addEventListener("submit",function(e){e.preventDefault();save.disabled=true;show("Validando a credencial no Mercado Pago…");request("/admin/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:token.value})}).then(function(data){token.value="";var note=data.first_setup?"Configuração inicial concluída.":(data.same_merchant?"Pedidos em aberto da mesma conta foram atualizados para a nova credencial.":"A conta mudou. Pedidos antigos continuam usando a credencial anterior cifrada; não revogue o token antigo até concluir a reconciliação e a janela de chargeback.");show("Credencial validada e salva.\nID da conta: "+data.account_id+"\nApelido: "+(data.nickname||"não informado")+"\n\n"+note,"ok");}).catch(function(err){show(err.message,"error");}).finally(function(){save.disabled=false;});});
+var data=null, message=document.getElementById("message");
+function request(url,options){return fetch(url,Object.assign({credentials:"same-origin",cache:"no-store"},options||{})).then(function(r){return r.json().catch(function(){return {};}).then(function(v){if(!r.ok)throw new Error(v.error||"Falha ao consultar o serviço");return v;});});}
+function show(text,kind){message.textContent=text;message.className="status "+(kind||"");}
+function fmtDate(v){if(!v||v==="0001-01-01T00:00:00Z")return "—";var d=new Date(v);return isNaN(d.getTime())?"—":d.toLocaleString("pt-BR");}
+function money(v){return "R$ "+(Number(v||0)/100).toFixed(2).replace(".",",");}
+function pill(v){var names={active:"Ativo",expired:"Vencido",blocked:"Bloqueado",no_plan:"Sem plano",approved:"Pago",pending:"Pendente",rejected:"Recusado",refunded:"Estornado",expired_payment:"Expirado",creating:"Criando"};var cls=v==="active"||v==="approved"?"active":v==="pending"||v==="creating"?"pending":v==="blocked"||v==="expired"||v==="rejected"||v==="refunded"?"blocked":"";return '<span class="pill '+cls+'">'+(names[v]||v||"—")+'</span>';}
+function table(headers,rows){if(!rows.length)return '<p class="muted">Nenhum registro.</p>';return '<table><thead><tr>'+headers.map(function(h){return "<th>"+h+"</th>";}).join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table>';}
+function render(){
+if(!data)return;
+document.getElementById("connection").textContent="MikroTik conectado";
+document.getElementById("stats").innerHTML=[
+["Clientes cadastrados",data.summary.customers],["Conectados agora",data.summary.connected],["Cobranças registradas",data.summary.payments],["PIX",data.pix_configured?"Configurado":"Pendente"]
+].map(function(x){return '<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>';}).join("");
+var customers=data.accounts||[];
+document.getElementById("customer-table").innerHTML=table(["Telefone","Situação","Vencimento","Aparelhos","Ações"],customers.map(function(a){var actions='<button class="action danger" data-action="block" data-phone="'+a.phone+'">Bloquear</button><button class="action primary" data-action="release" data-phone="'+a.phone+'">Liberar</button>';return "<tr><td>"+a.phone+"</td><td>"+pill(a.status)+"</td><td>"+fmtDate(a.expires_at)+"</td><td>"+a.device_count+"/3</td><td>"+actions+"</td></tr>";}));
+document.getElementById("session-table").innerHTML=table(["Usuário","IP","MAC","Tempo conectado","Autenticação"],(data.active_sessions||[]).map(function(x){return "<tr><td>"+x.user+"</td><td>"+x.ip+"</td><td>"+x.mac+"</td><td>"+x.uptime+"</td><td>"+x.login_by+"</td></tr>";}));
+var orders=(data.orders||[]).slice().sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
+var orderRows=orders.map(function(o){return "<tr><td>"+o.phone+"</td><td>"+pill(o.status)+"</td><td>"+money(o.amount_cents)+"</td><td>"+fmtDate(o.created_at)+"</td><td>"+fmtDate(o.approved_at)+"</td><td>"+(o.provisioned?"Sim":"Não")+"</td></tr>";});
+var tbl=table(["Telefone","Status","Valor","Criado em","Aprovado em","Liberado"],orderRows);
+document.getElementById("payment-table").innerHTML=tbl;document.getElementById("recent").innerHTML=tbl;
+}
+function refresh(){show("Atualizando informações…");request("/admin/api/overview").then(function(v){data=v;render();show("Dados atualizados. A confirmação de pagamentos é feita pelo serviço local.", "ok");}).catch(function(e){show(e.message,"error");document.getElementById("connection").textContent="Sem comunicação";});}
+document.querySelectorAll("[data-tab]").forEach(function(b){b.addEventListener("click",function(){document.querySelectorAll("[data-tab]").forEach(function(x){x.classList.toggle("active",x===b);});document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("active",p.id===b.dataset.tab);});});});
+document.getElementById("refresh").addEventListener("click",refresh);
+document.addEventListener("click",function(e){var b=e.target.closest("[data-action]");if(!b)return;var action=b.dataset.action,phone=b.dataset.phone;var promptText=action==="block"?"Bloquear e desconectar "+phone+"?":"Liberar "+phone+"? Se estiver vencido, será concedida cortesia de 24 horas.";if(!window.confirm(promptText))return;b.disabled=true;request("/admin/api/accounts/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:phone})}).then(function(){show(action==="block"?"Cliente bloqueado.":"Acesso liberado.", "ok");refresh();}).catch(function(e){show(e.message,"error");}).finally(function(){b.disabled=false;});});
+request("/admin/api/status").then(function(v){document.getElementById("mp-status").textContent=v.configured?"Conta Mercado Pago conectada • ID "+v.account_id+" • "+(v.nickname||""):"Mercado Pago ainda não configurado.";}).catch(function(e){document.getElementById("mp-status").textContent=e.message;});
+document.getElementById("token-form").addEventListener("submit",function(e){e.preventDefault();var b=this.querySelector("button");b.disabled=true;request("/admin/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:document.getElementById("token").value})}).then(function(v){document.getElementById("token").value="";document.getElementById("mp-status").textContent="Token validado • conta "+v.account_id+" • "+(v.nickname||"");show("Meio de pagamento configurado com sucesso.","ok");refresh();}).catch(function(err){show(err.message,"error");}).finally(function(){b.disabled=false;});});
+refresh();
 }());
-</script></body></html>
+</script>
+</body></html>
