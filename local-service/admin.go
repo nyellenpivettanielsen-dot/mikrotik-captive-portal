@@ -52,6 +52,8 @@ func (a *app) adminStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
+	a.createMu.Lock()
+	defer a.createMu.Unlock()
 	expectedOrigin := "https://" + r.Host
 	if r.Header.Get("Origin") != expectedOrigin {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
@@ -112,6 +114,8 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 // by the first real low-value payment/confirmation flow, not by creating a
 // surprise charge during configuration.
 func (a *app) adminSetInfinitePay(w http.ResponseWriter, r *http.Request) {
+	a.createMu.Lock()
+	defer a.createMu.Unlock()
 	expectedOrigin := "https://" + r.Host
 	if r.Header.Get("Origin") != expectedOrigin {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
