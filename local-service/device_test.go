@@ -58,7 +58,6 @@ func TestRouterOSDeviceMustMatchAuthenticatedUserAndIP(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
 		switch r.URL.Path {
 		case "/ip/hotspot/active":
-			if r.URL.Query().Get("user") != "51999990000" { t.Errorf("unexpected user query: %s",r.URL.RawQuery) }
 			_ = json.NewEncoder(w).Encode([]map[string]string{{".id":"*A1","address":"192.0.2.10","mac-address":"aa:bb:cc:11:22:33","user":"51999990000"}})
 		case "/ip/dhcp-server/lease":
 			_ = json.NewEncoder(w).Encode([]map[string]string{{"address":"192.0.2.10","host-name":"Notebook-User"}})
@@ -72,4 +71,5 @@ func TestRouterOSDeviceMustMatchAuthenticatedUserAndIP(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if device.MAC != "AA:BB:CC:11:22:33" || device.HostName != "Notebook-User" { t.Fatalf("unexpected device: %+v",device) }
 	if _, err := client.findHotspotDevice(context.Background(),"51999990000","192.0.2.11"); err == nil { t.Fatal("must not accept a different IP/session") }
+	if _, err := client.findHotspotDevice(context.Background(),"51999990001","192.0.2.10"); err == nil { t.Fatal("must not accept another user's active session") }
 }
