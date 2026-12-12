@@ -38,7 +38,7 @@ jobs:
           node --check ../hotspot/pix-checkout.js
           node --check ../hotspot/pix-config.js
           node --check ../hotspot/device-registry.js
-          node -e 'const fs=require("fs"); const h=fs.readFileSync("../alogin.html","utf8"); if(!h.includes("register-session")) throw new Error("automatic device registration missing"); if(!h.includes("10,13")) throw new Error("trial/voucher identity bypass missing");'
+          node -e 'const fs=require("fs"); const h=fs.readFileSync("../alogin.html","utf8"); if(!h.includes("register-session")) throw new Error("automatic device registration missing"); if(!h.includes("rawUser") || !h.includes("10,13") || !h.includes("register-session")) throw new Error("phone-only device auto-registration guard missing");'
           node -e 'const fs=require("fs"); const h=fs.readFileSync("admin.html","utf8"); const s=[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim()); if(!s.length) throw new Error("admin inline script missing"); for(const x of s) new Function(x);'
       - name: Format Go source
         run: gofmt -w .
