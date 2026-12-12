@@ -64,7 +64,7 @@ func (p *paymentClient) createInfinitePay(ctx context.Context, req createPayment
 	body.Options.PaymentMethodsEnabled = []string{"pix"}
 	raw, err := json.Marshal(body)
 	if err != nil { return order{}, err }
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, infinitePayCheckoutBase+"/links", bytes.NewReader(raw))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, p.infiniteBaseURLValue()+"/links", bytes.NewReader(raw))
 	if err != nil { return order{}, err }
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-Api-Key", apiKey)
@@ -116,7 +116,7 @@ func (p *paymentClient) checkInfinitePay(ctx context.Context, handle, apiKey, or
 	}
 	body, err := json.Marshal(infinitePayCheckRequest{Handle:handle, OrderNSU:orderNSU, TransactionNSU:transactionNSU, Slug:slug})
 	if err != nil { return false, err }
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, infinitePayCheckoutBase+"/payment_check", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.infiniteBaseURLValue()+"/payment_check", bytes.NewReader(body))
 	if err != nil { return false, err }
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Api-Key", apiKey)
