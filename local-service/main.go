@@ -25,7 +25,9 @@ type app struct {
 	store *fileStore
 	origin string
 	profile string
-	adminPassword string
+	adminUsername string
+	adminPasswordHash []byte
+	adminPasswordSalt []byte
 	adminCIDRs []*net.IPNet
 	limiter *rateLimiter
 	pollLimiter *rateLimiter
@@ -76,7 +78,13 @@ func main() {
 	}
 
 	adminPassword := os.Getenv("ADMIN_PASSWORD")
-	if len(adminPassword) < 16 { log.Fatal("ADMIN_PASSWORD must contain at least 16 characters") }
+	if len(adminPassword) < 11 { log.Fatal("ADMIN_PASSWORD must contain at least 11 characters") }
+	adminPasswordSalt, adminPasswordHash, err := newAdminPasswordHash(adminPassword)
+	if err != nil { log.Fatal("could not initialize admin password protection") }
+	adminPassword = ""
+	_ = os.Unsetenv("ADMIN_PASSWORD")
+	adminUsername := envOr("ADMIN_USERNAME", "admin")
+	if strings.TrimSpace(adminUsername) == "" { log.Fatal("ADMIN_USERNAME cannot be empty") }
 	adminCIDRs, err := parseAdminCIDRs(os.Getenv("ADMIN_ALLOWED_CIDRS"))
 	if err != nil || len(adminCIDRs) == 0 { log.Fatal("ADMIN_ALLOWED_CIDRS must contain one or more trusted management CIDRs") }
 
@@ -87,7 +95,7 @@ func main() {
 		payments: &paymentClient{token: token, http: paymentHTTP, priceCents: priceCents},
 		router: router, vault: vault, store: store,
 		origin: portalOrigin, profile: envOr("HOTSPOT_PROFILE", "plano-24h"),
-		adminPassword: adminPassword, adminCIDRs: adminCIDRs,
+		adminUsername: adminUsername, adminPasswordHash: adminPasswordHash, adminPasswordSalt: adminPasswordSalt, adminCIDRs: adminCIDRs,
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
 		recoverLimiter: newRateLimiter(5, time.Minute),
@@ -173,7 +181,7 @@ func (a *app) adminOnly(next http.Handler) http.Handler {
 			return
 		}
 		user, password, ok := r.BasicAuth()
-		if !ok || user != "admin" || subtle.ConstantTimeCompare([]byte(password), []byte(a.adminPassword)) != 1 {
+		if !ok || user != a.adminUsername || !verifyAdminPassword(password, a.adminPasswordSalt, a.adminPasswordHash) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Hotspot Pix Admin", charset="UTF-8"`)
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
