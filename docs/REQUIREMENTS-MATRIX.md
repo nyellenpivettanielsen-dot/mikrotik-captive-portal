@@ -9,9 +9,9 @@
 | Preço | R$ 15,00 | Backend fixa 1500 centavos | Cobrança teste Mercado Pago |
 | Validade | 24h corridas | Ledger usa date_approved | NTP, reboot e concorrência |
 | Velocidade | Sem limite do projeto | Perfil sem rate-limit | Verificar filas/limites globais |
-| Aparelhos | 3 simultâneos | shared-users=3 | Testar 1/2/3/4 sessões |
+| Aparelhos | 3 dispositivos registrados por conta e até 3 sessões simultâneas | Registry persistente de MAC, verificação por sessão ativa RouterOS, remoção/renomeação; shared-users=3 | Testar 1/2/3/4 MACs, DHCP hostname, MAC aleatório e remoção |
 | Trial | 10m, reset 1d | Template pronto | Preservar login-by e testar MAC |
-| Cadastro | Telefone + senha | Portal/backend | Teste ponta a ponta |
+| Cadastro | Telefone + senha | Portal/backend; identidade de aparelho vinculada após login bem-sucedido | Teste ponta a ponta e registro de MAC |
 | Renovação | Mesma conta, +24h | Senha verificada e ledger | Teste antecipado/expirado |
 | Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
 | QR/copia e cola | Exibir ao cliente | Implementado | Certificado e browser real; checkout desabilitado até token válido |
