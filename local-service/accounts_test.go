@@ -33,14 +33,14 @@ func TestCustomerCanRegisterWithoutInternetEntitlementAndLoginDashboard(t *testi
 	store,err:=newFileStore(filepath.Join(t.TempDir(),"state.json"))
 	if err!=nil{t.Fatal(err)}
 	a:=&app{router:router,vault:vault,store:store,deviceLimiter:newRateLimiter(20,time.Minute)}
-	registerBody,_:=json.Marshal(registerAccountRequest{Phone:"51999998888",Email:"cliente@example.com",Password:"password-123"})
+	registerBody,_:=json.Marshal(registerAccountRequest{Name:"Cliente de Teste",Phone:"51999998888",Email:"cliente@example.com",Password:"password-123"})
 	req:=httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/accounts/register",bytes.NewReader(registerBody))
 	req.RemoteAddr="192.0.2.10:12345"
 	rec:=httptest.NewRecorder()
 	a.registerAccount(rec,req)
 	if rec.Code!=http.StatusCreated{t.Fatalf("register status=%d body=%s",rec.Code,rec.Body.String())}
 	acct,ok:=store.getAccount("51999998888")
-	if !ok||!acct.Disabled||!acct.ExpiresAt.IsZero(){t.Fatalf("new account must not receive internet entitlement: %+v",acct)}
+	if !ok||acct.Name!="Cliente de Teste"||!acct.Disabled||!acct.ExpiresAt.IsZero(){t.Fatalf("new account must not receive internet entitlement: %+v",acct)}
 	loginBody,_:=json.Marshal(map[string]string{"phone":"51999998888","password":"password-123"})
 	req=httptest.NewRequest(http.MethodPost,"https://portal.example/api/v1/accounts/dashboard",bytes.NewReader(loginBody))
 	req.RemoteAddr="192.0.2.10:12345"
