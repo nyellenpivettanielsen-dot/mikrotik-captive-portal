@@ -44,7 +44,7 @@ $(endif)
 </form>
 <div id="account-result" class="notice" aria-live="polite">Ao entrar, você verá o painel da sua conta.</div>
 <div id="account-dashboard" hidden>
-<div class="dashboard-card"><h2>Minha conta</h2><div id="account-status" class="notice"></div><div class="muted">Telefone: <strong id="account-phone"></strong></div><div class="muted">E-mail: <strong id="account-email"></strong></div></div>
+<div class="dashboard-card"><h2>Minha conta</h2><div id="account-status" class="notice"></div><div class="muted">Nome: <strong id="account-name"></strong></div><div class="muted">Telefone: <strong id="account-phone"></strong></div><div class="muted">E-mail: <strong id="account-email"></strong></div></div>
 <div class="dashboard-card"><h2>Meu acesso à internet</h2><div id="account-time" class="metric">—</div><div id="account-expiry" class="muted"></div><button class="submit" id="connect-button" type="button" hidden>Conectar à internet</button><button class="submit" id="renew-button" type="button">Comprar / renovar acesso</button></div>
 <div class="dashboard-card"><h2>Meus aparelhos</h2><p class="help">Você pode cadastrar até três aparelhos. Remova um antigo para liberar uma vaga.</p><div id="account-devices"></div></div>
 <button class="submit" id="account-logout" type="button" style="background:#e8edf3;color:#30445c">Sair da conta</button>
@@ -53,6 +53,7 @@ $(endif)
 <section id="register-panel" class="panel">
 <p class="help">Crie sua conta para identificar seus aparelhos e acompanhar seus pagamentos. O acesso normal é liberado após confirmação do pagamento.</p>
 <form id="register-form">
+<label class="field-label" for="register-name">Nome completo</label><input class="field" id="register-name" name="name" type="text" placeholder="Seu nome completo" autocomplete="name" minlength="2" maxlength="80" required>
 <label class="field-label" for="register-phone">Telefone / WhatsApp</label><input class="field" id="register-phone" name="phone" type="tel" inputmode="numeric" placeholder="DDD + telefone" autocomplete="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" minlength="10" maxlength="13" required>
 <label class="field-label" for="register-email">E-mail</label><input class="field" id="register-email" name="email" type="email" placeholder="voce@exemplo.com" autocomplete="email" required>
 <label class="field-label" for="register-password">Crie uma senha</label><input class="field" id="register-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
