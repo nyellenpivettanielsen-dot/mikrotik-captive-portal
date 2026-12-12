@@ -377,6 +377,7 @@ type recoverPaymentRequest struct {
 }
 
 type createPaymentRequest struct {
+	Name string `json:"name,omitempty"`
 	Email string `json:"email"`
 	Phone string `json:"phone"`
 	CPF string `json:"cpf"`
@@ -430,6 +431,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"phone or password is incorrect"})
 			return
 		}
+		req.Name = account.Name
 	} else {
 		id, err := a.router.findUser(r.Context(), req.Phone)
 		if err != nil {
@@ -493,7 +495,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().UTC()
 	intent := order{
-		PublicID:publicID, Phone:req.Phone, Email:req.Email,
+		PublicID:publicID, Name:req.Name, Phone:req.Phone, Email:req.Email,
 		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher, MPAccountID:mpAccountID,
 		Provider:provider, ProviderCredentialCipher:providerCredentialCipher, ProviderHandle:providerHandle,
 		Status:"creating", AmountCents:a.payments.priceCents,
@@ -509,6 +511,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
 		return
 	}
+	created.Name = req.Name
 	created.PasswordCipher = passwordCipher
 	created.MPTokenCipher = tokenCipher
 	created.MPAccountID = mpAccountID
