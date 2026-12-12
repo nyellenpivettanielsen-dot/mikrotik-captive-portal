@@ -3,7 +3,7 @@
 # 3650d equivale a aproximadamente 10 anos: na prática, uma única degustação por MAC.
 # Ajuste o nome do Server Profile abaixo ao perfil real do seu Hotspot.
 
-:local serverProfile "hsprof1"
+:local serverProfile "default"
 :local trialProfile "ernestonet-trial-10m"
 :local serverID [/ip hotspot profile find where name=$serverProfile]
 :if ([:len $serverID] = 0) do={
