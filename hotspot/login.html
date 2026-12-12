@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta http-equiv="pragma" content="no-cache"><meta http-equiv="expires" content="-1">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Wi-Fi — Acesso à internet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>ErnestoNet — Internet</title>
 <link rel="stylesheet" href="css/style.css">
 <style>
 body{background:#101827;color:#fff}.wrap{width:min(100%,460px);padding:26px;background:#182438;border:1px solid #34445c;border-radius:18px}
@@ -23,18 +23,19 @@ $(endif)
 <script>
 function showTab(id){document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',b.dataset.target===id?'true':'false');});document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.id===id);});}
 </script>
-<script>window.HOTSPOT_PIX_API_BASE = "https://$(hostname):8443";</script><script src="pix-config.js"></script><script src="pix-checkout.js" defer></script>
+<script>window.HOTSPOT_PIX_API_BASE = "https://$(hostname):8443";</script><script src="pix-config.js"></script><script src="pix-checkout.js" defer></script><script src="device-registry.js" defer></script>
 </head>
 <body>
 $(if chap-id)
 <form name="sendin" action="https://$(hostname)/login" method="post" style="display:none"><input type="hidden" name="username"><input type="hidden" name="password"><input type="hidden" name="dst" value="$(link-orig)"><input type="hidden" name="popup" value="true"></form>
 $(endif)
 <div class="ie-fixMinHeight"><main class="main"><div class="wrap">
-<h1>Wi-Fi</h1><p class="subtitle">Acesso à internet</p>
+<h1>ErnestoNet</h1><p class="subtitle">Sua internet. Seu acesso. Simples assim.</p>
 <div class="tabs" role="tablist" aria-label="Acesso Wi-Fi">
 <button class="tab" type="button" data-target="login-panel" aria-selected="true" onclick="showTab('login-panel')">Já tenho cadastro</button>
 <button class="tab" type="button" data-target="trial-panel" aria-selected="false" onclick="showTab('trial-panel')">Acesso grátis</button>
 <button class="tab" type="button" data-target="pix-panel" aria-selected="false" onclick="showTab('pix-panel')">Comprar acesso</button>
+<button class="tab" type="button" data-target="devices-panel" aria-selected="false" onclick="showTab('devices-panel')">Meus aparelhos</button>
 </div>
 <section id="login-panel" class="panel active">
 <p class="help">Entre com seu telefone cadastrado e sua senha.</p><p class="info error">$(if error)$(error)$(endif)</p>
@@ -75,6 +76,17 @@ $(endif)
 <textarea class="field" id="pix-copy" rows="4" readonly></textarea>
 <button class="submit" id="pix-copy-button" type="button">Copiar código Pix</button>
 </div>
+</section>
+
+<section id="devices-panel" class="panel">
+<p class="help">Gerencie os aparelhos cadastrados na sua conta. O limite é de três dispositivos.</p>
+<form id="device-list-form">
+<label class="field-label" for="device-phone">Telefone da conta</label><input class="field" id="device-phone" type="tel" inputmode="numeric" required>
+<label class="field-label" for="device-password">Senha</label><input class="field" id="device-password" type="password" required>
+<button class="submit" type="submit">Consultar meus aparelhos</button>
+</form>
+<div id="device-result" class="notice" aria-live="polite"></div>
+<div id="device-list"></div>
 </section>
 <div class="notice"><strong>Atenção:</strong> versão experimental. Não faça pagamentos reais. O checkout só será habilitado após homologação do serviço local, certificados e rede.</div>
 <p class="foot">Portal local MikroTik • Não compartilhe sua senha.</p>
