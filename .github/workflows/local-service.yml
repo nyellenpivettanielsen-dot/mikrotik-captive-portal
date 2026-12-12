@@ -1,0 +1,62 @@
+name: local-service-ci
+
+on:
+  push:
+    branches: [main, feature/routeros-native-pix-foundation]
+    paths:
+      - "local-service/**"
+      - "hotspot/login.html"
+      - "hotspot/pix-*.js"
+      - ".github/workflows/local-service.yml"
+  pull_request:
+    paths:
+      - "local-service/**"
+      - "hotspot/login.html"
+      - "hotspot/pix-*.js"
+      - ".github/workflows/local-service.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-cross-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: local-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache-dependency-path: local-service/go.mod
+      - name: Check portal files and JavaScript syntax
+        run: |
+          test -f ../hotspot/pix-config.js
+          node --check ../hotspot/pix-checkout.js
+          node --check ../hotspot/pix-config.js
+          node -e 'const fs=require("fs"); const h=fs.readFileSync("admin.html","utf8"); const s=[...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(x=>x.trim()); if(!s.length) throw new Error("admin inline script missing"); for(const x of s) new Function(x);'
+      - name: Format Go source
+        run: gofmt -w .
+      - name: Unit tests
+        run: go test -race -count=1 ./...
+      - name: Static analysis
+        run: go vet ./...
+      - name: ARMv5 cross-build
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 go build -trimpath -ldflags="-s -w -buildid=" -o dist/payment-service .
+          file dist/payment-service
+          du -h dist/payment-service
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ARMv5 Docker archive (no push)
+        run: |
+          docker buildx build --platform linux/arm/v5 --output type=docker,dest=dist/hotspot-pix-armv5.tar .
+          du -h dist/hotspot-pix-armv5.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hotspot-pix-armv5-experimental
+          path: |
+            local-service/dist/payment-service
+            local-service/dist/hotspot-pix-armv5.tar
+          retention-days: 30

@@ -1,0 +1,102 @@
+# Implantação controlada no E50UG — RouterOS 7.20.8
+
+## Estado
+
+O código contém portal Hotspot, serviço Go ARMv5, painel administrativo local, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 30 dias e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
+
+## Arquitetura
+
+```text
+Internet Ethernet do provedor
+          |
+          v
+MikroTik E50UG — WAN, LAN, DHCP/DNS, firewall, Hotspot e Container Pix
+          |
+          v
+Roteador Wi-Fi em AP/Bridge — sem DHCP/NAT próprios
+          |
+          v
+Clientes
+```
+
+Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. USB é somente backup. Mercado Pago, IP Cloud/Let's Encrypt, DNS e NTP são serviços externos inevitáveis; não existe VPS ou banco de aplicação externo.
+
+## Etapa 0 — preservar e diagnosticar
+
+1. Não resetar o MikroTik.
+2. Fazer backup binário criptografado e confirmar USB.
+3. Executar somente routeros/00-preflight.rsc.
+4. Inspecionar ether ports, bridge ports, interface lists, DHCP client/server, pools, rotas, DNS, serviços, firewall, arquivos e discos.
+5. Confirmar com o provedor DHCP, PPPoE, IP estático, VLAN ou vínculo de MAC.
+6. Redigir números de série, MACs e IPs públicos antes de compartilhar o diagnóstico.
+
+## Etapa 1 — preparar NAND e device-mode
+
+1. Confirmar se o armazenamento persistente usa prefixo flash/.
+2. Medir NAND livre antes de instalar. O diagnóstico anterior encontrou aproximadamente 104,4 MB livres.
+3. A MikroTik recomenda armazenamento externo para Container e desaconselha NAND interna. A opção NAND é exceção ao recomendado e só avança se houver margem segura.
+4. Instalar primeiro o pacote extra container-7.20.8-arm.npk, da mesma versão RouterOS e plataforma arm.
+5. Habilitar hotspot=yes, container=yes e scheduler=yes com routeros/07; seguir o prompt de confirmação física (toque breve no RESET, sem segurar para reset de fábrica).
+
+## Etapa 2 — diretórios e portal
+
+1. Executar routeros/16-create-local-directories-template.rsc. Detecta flash/ e copia a pasta Hotspot atual sem sobrescrevê-la.
+2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
+3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
+4. Criar o perfil plano-30d com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend.
+5. Configurar Trial 10m/reset 1d preservando os métodos de login.
+
+## Etapa 3 — relógio e certificado público
+
+1. Configurar WAN/DNS.
+2. Executar routeros/11-time-sync-template.rsc e confirmar NTP sincronizado.
+3. Executar routeros/12-public-acme-certificate-template.rsc para IP Cloud DDNS e Let's Encrypt ACME DNS-01. Não exige domínio comprado nem porta 80 aberta para sn.mynetname.net.
+4. Aguardar certificado válido.
+5. Executar routeros/13-hotspot-https-profile-template.rsc. Associa hostname/certificado e acrescenta login-by=https preservando métodos existentes. Mantém https-redirect=no para evitar interceptação TLS de sites externos; o Hotspot anuncia captive portal por DHCP quando certificado e hostname estão válidos.
+
+## Etapa 4 — rede privada e REST
+
+1. Conferir LAN, WAN e endereços antes do template 08. Ele cria VETH/bridge privada 172.31.255.0/29, NAT e encaminhamento da API local.
+2. Executar routeros/09-rest-certificate-template.rsc. Cria CA/certificado interno para Container → RouterOS REST e exporta somente a CA pública para appRoot/certs/router-ca.crt.
+3. Executar routeros/10-rest-user-template.rsc. Usuário dedicado e serviço www-ssl limitado ao VETH; API, API-SSL, FTP, Telnet e WWW desativados.
+4. Executar routeros/14-export-api-cert-template.rsc. Exporta api.crt/api.key para appRoot/certs e reinicia Container somente quando fingerprint mudar.
+5. Salvar esse script no RouterOS como appRoot/refresh-api-cert.rsc e executar routeros/15-schedule-cert-refresh-template.rsc. Requer scheduler=yes.
+
+## Etapa 5 — Container local
+
+1. Baixar o artefato `hotspot-pix-armv5-experimental` no [GitHub Actions run #420](https://github.com/nyellenpivettanielsen-dot/mikrotik-captive-portal/actions/runs/47596661589), extrair `hotspot-pix-armv5.tar` e enviá-lo para appRoot/hotspot-pix-armv5.tar. O artefato expira em 05/01/2027; pode ser reconstruído pelo CI.
+2. Executar routeros/18-create-local-container-template.rsc depois de preencher localmente os placeholders.
+3. O template usa sintaxe RouterOS 7.20.8: /container/mounts add name=..., propriedade mounts= e envlists=. Não usar mountlists= de versões posteriores.
+4. O serviço usa mounts NAND appRoot/data → /var/lib/hotspot e appRoot/certs → /certs. O MP Access Token não fica no envlist; configurar pelo painel /admin depois do primeiro start.
+5. A senha REST, DATA_ENCRYPTION_KEY, ADMIN_PASSWORD e ADMIN_ALLOWED_CIDRS são segredos locais; nunca enviar ao GitHub ou chat.
+6. Aguardar importação terminar com status=stopped e executar routeros/19-start-local-container-template.rsc.
+7. Confirmar status=running e https://<dns-name-ip-cloud>:8443/healthz.
+
+## Etapa 6 — configuração e teste
+
+1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
+2. Acessar /admin a partir do IP administrativo permitido e inserir Access Token Mercado Pago de teste.
+3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
+4. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, login, Trial, Pix de teste, recuperação da cobrança, aprovação, renovação, 3 sessões e vencimento.
+5. Aprovar todos os testes de aceitação.
+6. Somente depois conectar roteador Wi-Fi em AP/Bridge.
+
+Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.
+
+## Backup USB
+
+routeros/06-usb-backup-template.rsc copia backup RouterOS criptografado, rootfs, data, certs, portal e scripts. Ajustar o nome real do disco e o prefixo NAND. Guardar DATA_ENCRYPTION_KEY e senhas de recuperação com segurança; sem a chave, os dados cifrados não podem ser recuperados. O USB deve ficar fisicamente protegido.
+
+## Bloqueios que exigem hardware
+
+- tipo real de WAN e portas WAN/LAN;
+- pacote Container compatível e espaço após extração;
+- confirmação física device-mode;
+- certificado IP Cloud emitido e exportado;
+- IP administrativo separado dos clientes;
+- restauração do backup USB;
+- testes reais de queda de energia, reboot, NTP, Mercado Pago e chargeback.
+
+A NAND interna contraria a recomendação do fabricante e pode sofrer desgaste; o RouterOS pode atrasar gravações por até cerca de 40 segundos. Alimentação estável/UPS é recomendada. Se a margem de armazenamento for insegura, parar.
+
+**O PR continua draft. Não mesclar como produção nem aceitar pagamentos reais antes de homologar no aparelho físico.**

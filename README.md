@@ -1,103 +1,73 @@
+# MikroTik Hotspot Pix — E50UG / RouterOS v7
 
----
+Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX Refresh). O objetivo é manter portal, serviço, cadastro, estado e controle de acesso no próprio MikroTik. O USB fica reservado exclusivamente para backup.
 
-### 📜 **README.md**
+## Requisitos do projeto
 
-# 🎛️ MikroTik Captive Portal Template - Uvatis  
+- E50UG / RouterOS v7.
+- Serviço local no Container ARMv5 do próprio roteador; sem VPS, banco ou backend externo.
+- Root-dir, estado e certificados na NAND interna, sujeito à medição de espaço e ao risco de desgaste.
+- USB exclusivamente para backup.
+- Plano R$ 15,00 por 30 dias corridos (preço inicial editável pelo painel administrativo).
+- Até 3 sessões simultâneas por usuário.
+- Sem limite de banda imposto pelo perfil do projeto.
+- Trial de 10 minutos, reset em 1 dia.
+- Cadastro/login por telefone e senha; renovação com a mesma identidade.
+- Mercado Pago Pix com confirmação consultada pelo backend.
+- Painel administrativo local para trocar Access Token, restrito por senha e IP.
 
-This repository contains a **responsive captive portal template** for **MikroTik routers**, designed for seamless user authentication and Wi-Fi access control. The template is customizable and compatible with MikroTik's built-in hotspot system.  
+## Estado técnico
 
-## 📸 Preview  
+O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, provisiona usuário Hotspot após aprovação e mantém ledger de créditos de 30 dias. Reembolso/chargeback detectado na consulta periódica remove o crédito revertido e recalcula o prazo restante.
 
-![Captive Portal Preview](./hotspot_screenshot.png)  
+O painel `/admin` valida a nova credencial no Mercado Pago, cifra o token com AES-256-GCM e grava no armazenamento local. Cada cobrança mantém sua credencial cifrada para permitir a reconciliação de pagamentos antigos depois de uma troca de conta.
 
-## 🚀 Features  
+O checkout continua desativado por padrão até emitir o certificado IP Cloud/ACME, exportá-lo para o Container e validar VETH, firewall, CORS e rede real.
 
-✅ Modern and responsive design  
-✅ Customizable login page  
-✅ MikroTik hotspot compatibility  
-✅ Supports username/password or voucher-based authentication  
+## Limite físico importante
 
-## 📥 Installation  
+O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik recomenda armazenamento externo para volumes Container e desaconselha a NAND interna. O requisito deste projeto é usar a NAND para runtime e dados, USB só para backup; portanto a instalação é uma exceção à recomendação oficial e só pode avançar após medir o pacote, a extração e a margem livre. Se não houver espaço seguro, parar.
 
-1. **Download the template**:  
-   ```sh
-   git clone https://github.com/Uvatis/mikrotik-captive-portal.git
-   cd mikrotik-captive-portal
-   ```
+## Estrutura
 
-2. **Upload the files** to the MikroTik router (`hotspot` directory) via FTP, Winbox, or SCP.
+- `local-service/`: backend Go, painel administrativo embutido e imagem ARMv5.
+- `hotspot/`: portal, login CHAP e checkout Pix.
+- `routeros/`: scripts de diagnóstico, perfis e backup USB.
+- `docs/INTERNAL-NAND-DEPLOYMENT.md`: arquitetura com NAND local e USB apenas para backup.
+- `docs/LOCAL-CONTAINER-FEASIBILITY.md`: restrições físicas e de Container.
+- `docs/LOCAL-SERVICE-SECURITY.md`: segredos, REST, TLS e painel.
+- `docs/ACCEPTANCE-TESTS.md`: testes de homologação.
 
-3. **Set the portal path** in the MikroTik terminal:
-   ```sh
-   /ip hotspot profile set [profile-name] html-directory=mikrotik-captive-portal
-   ```
+## Antes de executar
 
-4. Restart the hotspot service:
-   ```sh
-   /ip hotspot disable [hotspot-name]
-   /ip hotspot enable [hotspot-name]
-   ```
+1. Não resetar o MikroTik.
+2. Criar backup binário criptografado e testar cópia no USB.
+3. Executar somente `routeros/00-preflight.rsc`.
+4. Conferir portas, bridge, DHCP, rotas, DNS, disco, device-mode e arquivos existentes.
+5. Instalar primeiro container-7.20.8-arm.npk; depois habilitar hotspot=yes, container=yes e scheduler=yes em device-mode, seguindo o prompt de confirmação física. Não segurar RESET.
+6. Não alterar firewall até revisar a saída real.
 
-5. The captive portal should now be active.
+Nunca comite tokens, senhas, CPF, dados de clientes ou exports sensíveis. CI bem-sucedido não equivale a teste no E50UG físico.
 
-## 🛠️ Customization
+## Scripts de implantação
 
-- Modify `login.html` to customize the design and branding.
-- Edit `login.css` for style adjustments.
-- Adapt `login.js` to implement custom authentication logic.
+- routeros/07-enable-required-device-mode.rsc: ativa Hotspot e Container com confirmação física.
+- routeros/08-container-network-template.rsc: VETH isolada, NAT e encaminhamento da API local.
+- routeros/09-rest-certificate-template.rsc: CA interna para REST RouterOS.
+- routeros/10-rest-user-template.rsc: usuário REST dedicado, HTTPS-only e serviços legados desligados.
+- routeros/11-time-sync-template.rsc: NTP e fuso de São Paulo.
+- routeros/12-public-acme-certificate-template.rsc: certificado público pelo IP Cloud/ACME.
+- routeros/13-hotspot-https-profile-template.rsc: ativa HTTPS no Hotspot.
+- routeros/14-export-api-cert-template.rsc: exporta certificado renovado para o Container.
+- routeros/15-schedule-cert-refresh-template.rsc: atualização diária do certificado da API.
 
-## 📄 License
+## Links
 
-This project is licensed under the **MIT** license.
+- [Guia de preparação](docs/PRE-INSTALL-READINESS.md)
+- [Implantação interna na NAND](docs/INTERNAL-NAND-DEPLOYMENT.md)
+- [Painel administrativo](docs/ADMIN-PANEL-PLAN.md)
+- [Backup USB manual](routeros/06-usb-backup-template.rsc)
+- [MikroTik Container docs](https://manual.mikrotik.com/docs/containers/)
+- [E50UG / hEX Refresh](https://help.mikrotik.com/docs/spaces/UM/pages/279052324/hEX+refresh)
 
----
-
-## 🇫🇷 Template de portail captif MikroTik - Uvatis
-
-Ce dépôt contient un **template de portail captif moderne et responsive** pour les **routeurs MikroTik**, conçu pour une authentification fluide des utilisateurs et un contrôle d’accès Wi-Fi. Il est personnalisable et compatible avec le système hotspot intégré de MikroTik.
-
-## 📸 Aperçu
-
-![Aperçu du portail captif](./hotspot_screenshot.png)
-
-## 🚀 Fonctionnalités
-
-✅ Design moderne et responsive  
-✅ Page de connexion personnalisable  
-✅ Compatible avec le hotspot MikroTik  
-✅ Prise en charge de l’authentification par identifiant/mot de passe ou via des tickets
-
-## 📥 Installation
-
-1. **Télécharger le template** :
-   ```sh
-   git clone https://github.com/Uvatis/mikrotik-captive-portal.git
-   cd mikrotik-captive-portal
-   ```
-
-2. **Transférer les fichiers** sur le routeur MikroTik (dossier `hotspot`) via FTP, Winbox ou SCP.
-
-3. **Définir le chemin du portail** dans le terminal MikroTik :
-   ```sh
-   /ip hotspot profile set [nom-du-profil] html-directory=mikrotik-captive-portal
-   ```
-
-4. Redémarrer le service hotspot :
-   ```sh
-   /ip hotspot disable [nom-du-hotspot]
-   /ip hotspot enable [nom-du-hotspot]
-   ```
-
-5. Le portail captif est maintenant actif.
-
-## 🛠️ Personnalisation
-
-- Modifier `login.html` pour personnaliser le design et le branding.
-- Éditer `login.css` pour ajuster le style.
-- Adapter `login.js` pour ajouter une logique d’authentification spécifique.
-
-## 📄 Licence
-
-Ce projet est sous licence **MIT**.
-
+Branch de desenvolvimento e PR draft permanecem abertos. Nada foi instalado no equipamento físico.
