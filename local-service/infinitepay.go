@@ -171,7 +171,12 @@ func (a *app) confirmInfinitePayNotice(w http.ResponseWriter, r *http.Request, n
 	}
 	if notice.Event == "refunded" || notice.Event == "canceled" {
 		// The InfinitePay Checkout API does not expose a signed event or a
-		// documented refund-status query. Never revoke or grant from this notice.
+		// documented refund-status query. Flag it for an administrator, but
+		// never revoke or grant access based only on this unsigned notification.
+		if o, err := a.store.get(strings.TrimSpace(notice.OrderNSU)); err == nil && o.Provider == "infinitepay" {
+			o.ProviderReviewRequired = true
+			_ = a.store.put(o)
+		}
 		writeJSON(w, http.StatusAccepted, map[string]string{"status":"requires_provider_reconciliation"})
 		return
 	}
