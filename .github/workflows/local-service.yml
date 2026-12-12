@@ -10,7 +10,7 @@ on:
       - "hotspot/device-registry.js"
       - "hotspot/account-portal.js"
       - "hotspot/status.html"
-      - "routeros/16-trial-10min-template.rsc"
+      - "routeros/21-trial-10min-template.rsc"
       - "alogin.html"
       - ".github/workflows/local-service.yml"
   pull_request:
@@ -21,7 +21,7 @@ on:
       - "hotspot/device-registry.js"
       - "hotspot/account-portal.js"
       - "hotspot/status.html"
-      - "routeros/16-trial-10min-template.rsc"
+      - "routeros/21-trial-10min-template.rsc"
       - "alogin.html"
       - ".github/workflows/local-service.yml"
 
