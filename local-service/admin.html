@@ -64,7 +64,7 @@ document.getElementById("refresh").addEventListener("click",refresh);
 document.addEventListener("click",function(e){var b=e.target.closest("[data-action]");if(!b)return;var action=b.dataset.action,phone=b.dataset.phone;var promptText=action==="block"?"Bloquear e desconectar "+phone+"?":"Liberar "+phone+"? Se estiver vencido, será concedida cortesia de 24 horas.";if(!window.confirm(promptText))return;b.disabled=true;request("/admin/api/accounts/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phone:phone})}).then(function(){show(action==="block"?"Cliente bloqueado.":"Acesso liberado.", "ok");refresh();}).catch(function(e){show(e.message,"error");}).finally(function(){b.disabled=false;});});
 function refreshPaymentConfig(){
 request("/admin/api/payment-config").then(function(v){
-document.getElementById("provider-active").textContent="Ativo: "+(v.active_provider==="infinitepay"?"InfinitePay":"Mercado Pago")+" • Plano R$ "+money(v.price_cents)+" / 24 horas";
+document.getElementById("provider-active").textContent="Ativo: "+(v.active_provider==="infinitepay"?"InfinitePay":"Mercado Pago")+" • Plano "+money(v.price_cents)+" / 24 horas";
 document.getElementById("infinite-status").textContent=v.infinitepay_configured?"InfinitePay configurada para a conta "+v.infinitepay_handle:"InfinitePay ainda não configurada.";
 document.getElementById("infinite-webhook").textContent=v.infinitepay_webhook_url||"Não configurado";
 }).catch(function(e){document.getElementById("infinite-status").textContent=e.message;});
