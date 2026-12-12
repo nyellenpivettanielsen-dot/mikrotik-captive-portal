@@ -50,5 +50,20 @@ window.connectHotspot=function(){if(!current.data||current.data.status!=="active
 el("connect-button").addEventListener("click",window.connectHotspot);
 el("renew-button").addEventListener("click",function(){el("pix-phone").value=current.phone;el("pix-email").value=current.email;el("pix-password").value=current.password;showTab("pix-panel");});
 el("account-logout").addEventListener("click",function(){if(countdownTimer)window.clearInterval(countdownTimer);current={phone:"",password:"",email:"",data:null};el("account-dashboard").hidden=true;el("account-result").textContent="Você saiu da sua conta.";el("username").value="";el("password").value="";});
+var paymentReturnParams=new URLSearchParams(window.location.search);
+var paymentReturnOrder=paymentReturnParams.get("order_nsu");
+var paymentReturnSlug=paymentReturnParams.get("slug")||paymentReturnParams.get("invoice_slug");
+var paymentReturnTransaction=paymentReturnParams.get("transaction_nsu");
+if(paymentReturnOrder&&paymentReturnSlug&&paymentReturnTransaction){
+el("account-result").textContent="Confirmando seu pagamento diretamente com a InfinitePay…";
+request("/api/v1/payments/infinitepay/confirm",{order_nsu:paymentReturnOrder,invoice_slug:paymentReturnSlug,transaction_nsu:paymentReturnTransaction}).then(function(payment){
+el("account-result").className="notice success";
+el("account-result").textContent=payment.status==="approved"&&payment.provisioned?"Pagamento confirmado! Entre com seu telefone e senha para conectar à internet.":"Retorno recebido. O sistema ainda está confirmando o pagamento.";
+showTab("login-panel");
+}).catch(function(){
+el("account-result").className="notice error";
+el("account-result").textContent="Não foi possível confirmar automaticamente. Entre na sua conta e aguarde a atualização do pagamento.";
+});
+}
 el("register-form").addEventListener("submit",function(event){event.preventDefault();var payload={phone:el("register-phone").value,email:el("register-email").value,password:el("register-password").value};var button=this.querySelector("button");button.disabled=true;el("register-result").textContent="Criando seu cadastro…";request("/api/v1/accounts/register",payload).then(function(data){el("register-result").className="notice success";el("register-result").textContent="Cadastro criado! Agora entre com seu telefone e senha para acessar seu painel e comprar um plano.";el("username").value=data.phone;el("password").value="";el("register-password").value="";showTab("login-panel");}).catch(function(e){el("register-result").className="notice error";el("register-result").textContent=e.message;}).finally(function(){button.disabled=false;});});
 }());
