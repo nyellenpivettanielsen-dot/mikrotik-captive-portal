@@ -12,10 +12,11 @@ Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX
 - Até 3 dispositivos cadastrados permanentemente por conta, identificados por MAC, e até 3 sessões simultâneas.
 - Sem limitação artificial de velocidade ou franquia de dados.
 - Sem limite de banda imposto pelo perfil do projeto.
-- Sem teste gratuito: o acesso à internet exige um plano pago ativo.
+- Degustação gratuita de 10 minutos por MAC, controlada pelo Hotspot RouterOS; após o prazo, exige plano pago para continuar navegando.
 - Cadastro/login por telefone e senha; renovação com a mesma identidade.
 - Mercado Pago Pix com confirmação consultada pelo backend.
-- Painel administrativo local para trocar Access Token, restrito por senha e IP.
+- Painel administrativo local com visão de clientes, sessões, cobranças, bloqueio/liberação e configuração do Access Token Mercado Pago, restrito por senha e IP.
+- Cadastro independente da compra e painel do cliente com validade, tempo restante e aparelhos cadastrados.
 
 ## Dispositivos do cliente
 
@@ -27,7 +28,7 @@ O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, p
 
 O painel `/admin` valida a nova credencial no Mercado Pago, cifra o token com AES-256-GCM e grava no armazenamento local. Cada cobrança mantém sua credencial cifrada para permitir a reconciliação de pagamentos antigos depois de uma troca de conta.
 
-O checkout continua desativado por padrão até emitir o certificado IP Cloud/ACME, exportá-lo para o Container e validar VETH, firewall, CORS e rede real.
+O checkout continua desativado por padrão até emitir o certificado IP Cloud/ACME, exportá-lo para o Container e validar VETH, firewall, CORS e rede real. O cadastro de conta não libera internet: somente pagamento aprovado ou liberação manual pelo administrador ativa o usuário Hotspot.
 
 ## Limite físico importante
 
@@ -36,7 +37,8 @@ O E50UG usa CPU EN7562CT e somente aceita imagens Container arm32v5. A MikroTik 
 ## Estrutura
 
 - `local-service/`: backend Go, painel administrativo embutido e imagem ARMv5.
-- `hotspot/`: portal, login CHAP e checkout Pix.
+- `hotspot/`: portal de cadastro/login, painel do cliente, status da conexão e checkout Pix.
+- `routeros/16-trial-10min-template.rsc`: configuração da degustação de 10 minutos por MAC (ajustar o Server Profile real antes de executar).
 - `routeros/`: scripts de diagnóstico, perfis e backup USB.
 - `docs/INTERNAL-NAND-DEPLOYMENT.md`: arquitetura com NAND local e USB apenas para backup.
 - `docs/LOCAL-CONTAINER-FEASIBILITY.md`: restrições físicas e de Container.
