@@ -28,7 +28,7 @@ Executar em laboratório, com backup e rede isolada. Não aceitar pagamentos rea
 - [ ] Confirmar que a janela de 10 minutos inicia pelo link do RouterOS, por MAC, e não é chamada de degustação no portal.
 - [ ] Confirmar que a janela não cria conta paga, crédito de 24h ou estado de pagamento aprovado.
 - [ ] Confirmar que o usuário temporário aparece no painel como “Acesso temporário para pagamento”, sem inventar proprietário.
-- [ ] Confirmar encerramento aos 10 minutos e retorno ao portal.
+- [ ] Confirmar encerramento da navegação geral aos 10 minutos e retorno ao portal.\n- [ ] Confirmar que, após o prazo, somente o portal/API local e o checkout hospedado InfinitePay permanecem acessíveis pelo Walled Garden; outros sites continuam bloqueados.
 - [ ] Confirmar que cadastro sem pagamento e pagamento pendente/recusado não liberam usuário Hotspot pago.
 
 ## D. Identificação de dispositivos
