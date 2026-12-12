@@ -46,7 +46,7 @@ O Checkout gera link no servidor. O webhook não tem assinatura; portanto, o JSO
 
 O listener HTTPS TCP/8444 expõe somente `POST /api/v1/webhooks/infinitepay`, separado da API geral 8443 e do painel administrativo. O template RouterOS 08 encaminha WAN TCP/8444 diretamente a esse listener. Se houver CGNAT ou ausência de IP público alcançável, o webhook não chega; o retorno do comprador ao portal envia os identificadores e o backend consulta `/payment_check`.
 
-O Checkout InfinitePay não oferece sandbox. O primeiro teste exige compra real de baixo valor e autorização explícita. Cartão permanece habilitado mesmo quando Pix é habilitado. Eventos de estorno/cancelamento são sinalizados para revisão; a API Checkout não fornece consulta documentada que permita inferir com segurança o estorno a partir de um webhook unsigned. Não bloquear/liberar apenas por essa notificação.
+O Checkout InfinitePay não oferece sandbox. O primeiro teste exige compra real de baixo valor e autorização explícita. Cartão permanece habilitado mesmo quando Pix é habilitado. Quando um evento `refunded` é identificado, o pedido é sinalizado para revisão; eventos `canceled`/`payment_failed` não liberam acesso. A API Checkout não fornece consulta documentada que permita inferir com segurança o estorno a partir de um webhook unsigned. Não bloquear/liberar apenas por essa notificação.
 
 Outros provedores exigem adaptadores específicos. Nunca tratar uma credencial genérica ou retorno de browser como confirmação universal.
 
