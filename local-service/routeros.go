@@ -152,7 +152,7 @@ func (c *routerOSClient) disconnectHotspotSession(ctx context.Context, username,
 	if err := c.request(ctx, http.MethodGet, "/ip/hotspot/active?user="+url.QueryEscape(username), nil, &sessions); err != nil { return err }
 	for _, session := range sessions {
 		address := net.ParseIP(strings.TrimSpace(session["address"]))
-		if address == nil || !address.Equal(clientIP) { continue }
+		if address == nil || !address.Equal(clientIP) || session["user"] != username { continue }
 		id := session[".id"]
 		if !routerIDPattern.MatchString(id) { return fmt.Errorf("identificador de sessão inválido") }
 		return c.request(ctx, http.MethodDelete, "/ip/hotspot/active/"+id, nil, nil)
