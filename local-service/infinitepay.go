@@ -162,6 +162,8 @@ type infinitePayNotice struct {
 	Slug string `json:"slug"`
 	TransactionNSU string `json:"transaction_nsu"`
 	Event string `json:"event"`
+	EventType string `json:"event_type"`
+	Type string `json:"type"`
 }
 
 func (a *app) confirmInfinitePayNotice(w http.ResponseWriter, r *http.Request, notice infinitePayNotice) {
@@ -238,18 +240,20 @@ func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"notificação inválida"})
 		return
 	}
+	if notice.Event == "" { notice.Event = notice.EventType }
+	if notice.Event == "" { notice.Event = notice.Type }
 	if notice.Event == "" { notice.Event = r.Header.Get("X-InfinitePay-Event") }
 	orderNSU := strings.TrimSpace(notice.OrderNSU)
 	if orderNSU == "" { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"order_nsu ausente"}); return }
 	o, err := a.store.get(orderNSU)
 	if err != nil || o.Provider != "infinitepay" { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"pedido não reconhecido"}); return }
-	if notice.Event == "refunded" || notice.Event == "canceled" {
+	if notice.Event == "refunded" {
 		o.ProviderReviewRequired = true
 		if err := a.store.put(o); err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível registrar alerta"}); return }
 		writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"requires_provider_review"})
 		return
 	}
-	if notice.Event == "created" || notice.Event == "payment_failed" {
+	if notice.Event == "canceled" || notice.Event == "created" || notice.Event == "payment_failed" {
 		writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"no_access_change"})
 		return
 	}
