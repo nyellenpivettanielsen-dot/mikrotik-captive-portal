@@ -76,8 +76,8 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	accounts := a.store.listAccounts()
 	accountRows := make([]map[string]any, 0, len(accounts))
 	for _, acct := range accounts {
-		state := "expired"
-		if acct.Disabled { state = "blocked" } else if acct.ExpiresAt.After(now) { state = "active" }
+		state := "no_plan"
+		if acct.Disabled && !acct.ExpiresAt.IsZero() { state = "blocked" } else if acct.ExpiresAt.After(now) { state = "active" } else if !acct.ExpiresAt.IsZero() { state = "expired" }
 		accountRows = append(accountRows, map[string]any{
 			"phone":acct.Phone,"status":state,"expires_at":acct.ExpiresAt,
 			"devices":acct.Devices,"device_count":len(acct.Devices),
