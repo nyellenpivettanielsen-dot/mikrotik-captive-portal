@@ -415,7 +415,7 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	req.CPF = normalizePhone(req.CPF)
 	provider := a.payments.currentProvider()
 	cpfRequired := provider == "mercadopago"
-	if !validEmail(req.Email) || !validPhone(req.Phone) || (cpfRequired && !validCPF(req.CPF)) || len(req.Password) < 8 || len(req.Password) > 72 {
+	if !validPhone(req.Phone) || (cpfRequired && !validCPF(req.CPF)) || len(req.Password) < 8 || len(req.Password) > 72 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"valid email, CPF, Brazilian phone and password (8–72 characters) are required"})
 		return
 	}
@@ -437,6 +437,11 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Name = account.Name
+	req.Email = strings.TrimSpace(account.Email)
+	if !validEmail(req.Email) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error":"o cadastro precisa ter um e-mail válido; atualize os dados com o administrador"})
+		return
+	}
 
 	publicID, err := randomID()
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not create payment"}); return }
