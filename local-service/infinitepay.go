@@ -165,19 +165,23 @@ func (a *app) confirmInfinitePayNotice(w http.ResponseWriter, r *http.Request, n
 	slug := strings.TrimSpace(notice.InvoiceSlug)
 	if slug == "" { slug = strings.TrimSpace(notice.Slug) }
 	transactionNSU := strings.TrimSpace(notice.TransactionNSU)
-	if orderNSU == "" || slug == "" || transactionNSU == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"identificadores de pagamento InfinitePay ausentes"})
+	if orderNSU == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"referência do pedido InfinitePay ausente"})
 		return
 	}
 	if notice.Event == "refunded" || notice.Event == "canceled" {
 		// The InfinitePay Checkout API does not expose a signed event or a
 		// documented refund-status query. Flag it for an administrator, but
 		// never revoke or grant access based only on this unsigned notification.
-		if o, err := a.store.get(strings.TrimSpace(notice.OrderNSU)); err == nil && o.Provider == "infinitepay" {
+		if o, err := a.store.get(orderNSU); err == nil && o.Provider == "infinitepay" {
 			o.ProviderReviewRequired = true
 			_ = a.store.put(o)
 		}
 		writeJSON(w, http.StatusAccepted, map[string]string{"status":"requires_provider_reconciliation"})
+		return
+	}
+	if slug == "" || transactionNSU == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"identificadores da transação InfinitePay ausentes"})
 		return
 	}
 	a.billingMu.Lock()
