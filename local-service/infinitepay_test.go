@@ -36,7 +36,7 @@ func TestInfinitePayCreateLinkUsesServerPriceAndSinglePayment(t *testing.T) {
 	p := &paymentClient{
 		http:server.Client(), priceCents:1500, infiniteHandle:"ernestonet",
 		infiniteAPIKey:"inchk_test_key", infiniteBaseURL:server.URL,
-		infiniteRedirectURL:"https://portal.example/login.html",
+		infiniteRedirectURL:"https://portal.example/login",
 		infiniteWebhookURL:"https://portal.example:8444/api/v1/webhooks/infinitepay",
 	}
 	got, err := p.createInfinitePay(context.Background(), createPaymentRequest{Phone:"51999990000", Email:"customer@example.com"}, "order-123")
