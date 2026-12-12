@@ -9,7 +9,9 @@ Backend Go para rodar no Container ARMv5 do E50UG. O serviço fica dentro do Mik
 - Pix fixo de R$ 15,00 (1500 centavos definidos no servidor).
 - QR Code e Pix copia e cola.
 - Consulta server-side ao Mercado Pago.
-- Cadastro e renovação por telefone e senha.
+- Cadastro independente da compra por telefone, e-mail e senha; cadastro sozinho não libera internet.
+- Login do cliente e painel com status do plano, vencimento, tempo restante, aparelhos e sessões ativas.
+- Painel administrativo com lista de clientes, sessões atuais, histórico de pagamentos, bloqueio e liberação manual de 24 horas para contas vencidas.
 - Senha do Hotspot cifrada em AES-256-GCM.
 - Credencial Mercado Pago cifrada em estado local; cada pedido guarda a credencial usada para continuar consultando pagamentos antigos.
 - Provisionamento após aprovação e vencimento absoluto de 24 horas.
@@ -50,6 +52,9 @@ O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON loca
 
 - `GET /admin`: interface protegida por Basic Auth e allowlist CIDR.
 - `GET /admin/api/status`: valida a credencial ativa e mostra apenas ID/apelido da conta.
+- `GET /admin/api/overview`: clientes, conexões ativas e pagamentos.
+- `POST /admin/api/accounts/block`: bloqueia e desconecta cliente.
+- `POST /admin/api/accounts/release`: reativa cliente; se vencido, concede 24h de cortesia.
 - `POST /admin/api/token`: valida o token novo em `/users/me`, cifra e salva no state.json.
 - O token nunca é retornado ao navegador nem gravado em log.
 - O acesso ao painel depende de IP administrativo dedicado, senha forte e HTTPS confiável.
