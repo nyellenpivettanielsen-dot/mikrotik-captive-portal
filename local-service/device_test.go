@@ -76,3 +76,26 @@ func TestRouterOSDeviceMustMatchAuthenticatedUserAndIP(t *testing.T) {
 	if _, err := client.findHotspotDevice(context.Background(),"51999990000","192.0.2.11"); err == nil { t.Fatal("must not accept a different IP/session") }
 	if _, err := client.findHotspotDevice(context.Background(),"51999990001","192.0.2.10"); err == nil { t.Fatal("must not accept another user's active session") }
 }
+
+
+func TestAdminSessionEnrichmentUsesActualDHCPHostnameAndLeavesUnknownBlank(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/ip/dhcp-server/lease" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]string{
+			{"address":"192.0.2.10","host-name":"Notebook-Real"},
+			{"address":"192.0.2.11","host-name":""},
+		})
+	}))
+	defer server.Close()
+	client := &routerOSClient{baseURL:server.URL, http:server.Client()}
+	sessions := []hotspotActiveSession{
+		{User:"51999990000",Address:"192.0.2.10",MAC:"AA:BB:CC:00:00:01"},
+		{User:"51999990001",Address:"192.0.2.11",MAC:"AA:BB:CC:00:00:02"},
+	}
+	got := client.enrichActiveSessions(context.Background(), sessions)
+	if got[0].HostName != "Notebook-Real" { t.Fatalf("hostname=%q, want actual DHCP hostname", got[0].HostName) }
+	if got[1].HostName != "" { t.Fatalf("unknown hostname must remain empty, got %q", got[1].HostName) }
+}
