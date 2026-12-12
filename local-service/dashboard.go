@@ -89,7 +89,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	orderRows := make([]map[string]any, 0, len(orders))
 	for _, o := range orders {
 		orderRows = append(orderRows, map[string]any{
-			"id":o.PublicID,"phone":o.Phone,"status":o.Status,
+			"id":o.PublicID,"phone":o.Phone,"provider":o.Provider,"status":o.Status,"provider_review_required":o.ProviderReviewRequired,
 			"amount_cents":o.AmountCents,"created_at":o.CreatedAt,
 			"approved_at":o.ApprovedAt,"expires_at":o.AccessExpiresAt,
 			"provisioned":o.Provisioned,
