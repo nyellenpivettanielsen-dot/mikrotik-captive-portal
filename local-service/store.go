@@ -33,6 +33,7 @@ type account struct {
 	RouterOSUserID string `json:"routeros_user_id"`
 	ExpiresAt time.Time `json:"expires_at"`
 	LegacyUntil time.Time `json:"legacy_until,omitempty"`
+	ManualUntil time.Time `json:"manual_until,omitempty"`
 	Grants []paymentGrant `json:"grants,omitempty"`
 	LastPaymentID string `json:"last_payment_id"`
 	Disabled bool `json:"disabled"`
