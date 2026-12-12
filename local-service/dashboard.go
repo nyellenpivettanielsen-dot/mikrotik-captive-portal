@@ -132,7 +132,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"accounts":accountRows,"orders":orderRows,"active_sessions":sessionRows,
 		"summary":map[string]int{"customers":len(accounts),"connected":len(active),"payments":len(orders)},
-		"price_cents":a.payments.priceCents,"pix_configured":a.payments.currentToken()!="", "router_online":routerOnline,
+		"price_cents":a.payments.priceCents,"pix_configured":a.paymentGatewayConfigured(), "router_online":routerOnline,
 	})
 }
 
