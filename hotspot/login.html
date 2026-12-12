@@ -75,7 +75,7 @@ $(endif)
 <button class="submit" id="pix-recover-submit" type="submit" disabled>Recuperar PIX</button>
 </form>
 <div id="pix-result" class="notice" aria-live="polite">O pagamento será habilitado após a configuração do provedor pelo administrador.</div>
-<div id="pix-qr-wrap" hidden><a id="pix-checkout-link" class="submit" href="#" target="_blank" rel="noopener" hidden>Continuar para o pagamento</a><img id="pix-qr" alt="QR Code PIX" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px"><label class="field-label" for="pix-copy">PIX copia e cola</label><textarea class="field" id="pix-copy" rows="4" readonly></textarea><button class="submit" id="pix-copy-button" type="button">Copiar código PIX</button></div>
+<a id="pix-checkout-link" class="submit" href="#" target="_blank" rel="noopener" hidden>Continuar para o pagamento</a><div id="pix-qr-wrap" hidden><img id="pix-qr" alt="QR Code PIX" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px"><label class="field-label" for="pix-copy">PIX copia e cola</label><textarea class="field" id="pix-copy" rows="4" readonly></textarea><button class="submit" id="pix-copy-button" type="button">Copiar código PIX</button></div>
 </section>
 $(if trial)
 <a class="trial" href="$(trial)">Acessar por 10 minutos para concluir o pagamento</a>
