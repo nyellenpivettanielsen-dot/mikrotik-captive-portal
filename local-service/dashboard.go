@@ -67,11 +67,9 @@ func (a *app) customerDashboard(w http.ResponseWriter, r *http.Request) {
 func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	active, err := a.router.listActiveSessions(ctx)
-	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"não foi possível consultar as conexões do MikroTik"})
-		return
-	}
+	active, routerErr := a.router.listActiveSessions(ctx)
+	routerOnline := routerErr == nil
+	if active == nil { active = []hotspotActiveSession{} }
 	now := time.Now().UTC()
 	accounts := a.store.listAccounts()
 	accountRows := make([]map[string]any, 0, len(accounts))
@@ -104,7 +102,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"accounts":accountRows,"orders":orderRows,"active_sessions":sessionRows,
 		"summary":map[string]int{"customers":len(accounts),"connected":len(active),"payments":len(orders)},
-		"price_cents":a.payments.priceCents,"pix_configured":a.payments.currentToken()!="",
+		"price_cents":a.payments.priceCents,"pix_configured":a.payments.currentToken()!="", "router_online":routerOnline,
 	})
 }
 
