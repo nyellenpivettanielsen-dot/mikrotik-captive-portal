@@ -98,6 +98,7 @@ type order struct {
 	ProviderHandle string `json:"provider_handle,omitempty"`
 	ProviderSlug string `json:"provider_slug,omitempty"`
 	TransactionNSU string `json:"transaction_nsu,omitempty"`
+	ProviderReviewRequired bool `json:"provider_review_required,omitempty"`
 	Status string `json:"status"`
 	AmountCents int64 `json:"amount_cents"`
 	QRCode string `json:"qr_code,omitempty"`
