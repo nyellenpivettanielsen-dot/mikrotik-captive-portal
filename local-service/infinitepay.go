@@ -22,7 +22,7 @@ type infinitePayLinkRequest struct {
 	} `json:"items"`
 	OrderNSU string `json:"order_nsu"`
 	RedirectURL string `json:"redirect_url,omitempty"`
-	WebhookURL string `json:"webhook_url,omitempty"`
+	Webhook struct { URL string `json:"url"`; Events []string `json:"events"` } `json:"webhook,omitempty"`
 	Customer struct {
 		Name string `json:"name,omitempty"`
 		Email string `json:"email,omitempty"`
@@ -51,8 +51,10 @@ func (p *paymentClient) createInfinitePay(ctx context.Context, req createPayment
 		Handle: handle,
 		OrderNSU: publicID,
 		RedirectURL: redirectURL,
-		WebhookURL: webhookURL,
+		
 	}
+	body.Webhook.URL = webhookURL
+	body.Webhook.Events = []string{"paid", "settled", "refunded", "canceled"}
 	body.Items = append(body.Items, struct {
 		Description string `json:"description"`
 		Price int64 `json:"price"`
@@ -237,7 +239,33 @@ func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if notice.Event == "" { notice.Event = r.Header.Get("X-InfinitePay-Event") }
-	a.confirmInfinitePayNotice(w, r, notice)
+	orderNSU := strings.TrimSpace(notice.OrderNSU)
+	if orderNSU == "" { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"order_nsu ausente"}); return }
+	o, err := a.store.get(orderNSU)
+	if err != nil || o.Provider != "infinitepay" { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"pedido não reconhecido"}); return }
+	if notice.Event == "refunded" || notice.Event == "canceled" {
+		o.ProviderReviewRequired = true
+		if err := a.store.put(o); err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível registrar alerta"}); return }
+		writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"requires_provider_review"})
+		return
+	}
+	if notice.Event == "created" || notice.Event == "payment_failed" {
+		writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"no_access_change"})
+		return
+	}
+	slug := strings.TrimSpace(notice.InvoiceSlug)
+	if slug == "" { slug = strings.TrimSpace(notice.Slug) }
+	transactionNSU := strings.TrimSpace(notice.TransactionNSU)
+	if slug == "" || transactionNSU == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"invoice_slug/transaction_nsu ausentes"})
+		return
+	}
+	o.ProviderSlug = slug
+	o.TransactionNSU = transactionNSU
+	if err := a.store.put(o); err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível salvar a referência da transação"}); return }
+	// Acknowledge promptly. The periodic worker and the customer polling path
+	// independently call payment_check; this webhook payload never grants access.
+	writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"verification_queued"})
 }
 
 func (a *app) infinitePayReturn(w http.ResponseWriter, r *http.Request) {
