@@ -47,7 +47,9 @@
       submit.disabled = false;
       submit.textContent = config.payment_provider === "infinitepay" ? "Gerar link de pagamento" : "Gerar Pix de R$ 15,00";
       var cpfField = document.getElementById("pix-cpf");
-      if (cpfField) cpfField.required = config.payment_provider !== "infinitepay";
+      var cpfLabel = document.getElementById("pix-cpf-label");
+      if (cpfField) { cpfField.required = config.payment_provider !== "infinitepay"; cpfField.hidden = config.payment_provider === "infinitepay"; }
+      if (cpfLabel) cpfLabel.hidden = config.payment_provider === "infinitepay";
       recoverSubmit.disabled = false;
       message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
     }).catch(function () {
