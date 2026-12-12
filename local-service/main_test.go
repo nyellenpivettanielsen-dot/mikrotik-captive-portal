@@ -423,7 +423,7 @@ func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 
 	req = httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
 	req.RemoteAddr = "192.168.99.11:50000"
-	req.SetBasicAuth("admin", a.adminPassword)
+	req.SetBasicAuth("admin", "a-very-long-test-admin-password")
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound { t.Fatalf("unlisted IP status=%d", rec.Code) }
