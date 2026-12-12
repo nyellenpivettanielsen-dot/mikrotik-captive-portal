@@ -11,30 +11,59 @@
 (function(){
  "use strict";
  var redirected=false;
- function go(){if(redirected)return;redirected=true;location.href=unescape('$(link-redirect-esc)');}
+ function showMessage(message){
+  var node=document.getElementById('device-message');
+  if(node)node.textContent=message;
+ }
+ function go(){
+  if(redirected)return;
+  redirected=true;
+  location.href=unescape('$(link-redirect-esc)');
+ }
+ function failClosed(message){
+  if(redirected)return;
+  redirected=true;
+  showMessage(message);
+  // A login session exists only briefly until it is explicitly logged out.
+  window.setTimeout(function(){
+   location.href=unescape('$(link-logout)');
+  },1500);
+ }
  function registerAndGo(){
-  var rawUser='$(username)';
-  // Trial accounts and voucher identities are not customer phone accounts.
-  if(!/^\d{10,13}$/.test(rawUser)){go();return;}
+  var username='$(username-esc)';
+  // ErnestoNet accounts are created from paid checkout and use phone digits.
+  if(!/^\d{10,13}$/.test(username)){
+   failClosed('Conta inválida. É necessário comprar um plano para acessar a internet.');
+   return;
+  }
+  if(!window.fetch){
+   failClosed('Este navegador não permite verificar seu aparelho. Tente novamente com outro navegador.');
+   return;
+  }
   var endpoint='https://$(hostname):8443/api/v1/devices/register-session';
-  fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:rawUser}),keepalive:true})
-   .then(function(response){
-    return response.json().catch(function(){return {};}).then(function(body){
-     if(!response.ok){
-      var node=document.getElementById('device-message');
-      if(node)node.textContent=body.error||'Não foi possível registrar este aparelho.';
-      window.setTimeout(go,2200);
-      return;
-     }
-     window.setTimeout(go,250);
-    });
-   })
-   .catch(function(){
-    var node=document.getElementById('device-message');
-    if(node)node.textContent='Não foi possível confirmar o cadastro deste aparelho. A conexão será aberta, mas talvez seja necessário entrar novamente.';
-    window.setTimeout(go,2200);
+  var timeout=window.setTimeout(function(){
+   failClosed('Não foi possível confirmar o cadastro do aparelho. O acesso foi cancelado.');
+  },10000);
+  window.fetch(endpoint,{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({phone:username}),
+   keepalive:true
+  }).then(function(response){
+   return response.json().catch(function(){return {};}).then(function(body){
+    if(redirected)return;
+    window.clearTimeout(timeout);
+    if(!response.ok){
+     failClosed(body.error||'Não foi possível registrar este aparelho. O acesso foi cancelado.');
+     return;
+    }
+    go();
    });
-  window.setTimeout(go,4000);
+  }).catch(function(){
+   if(redirected)return;
+   window.clearTimeout(timeout);
+   failClosed('Não foi possível comunicar com o MikroTik para verificar este aparelho. O acesso foi cancelado.');
+  });
  }
  window.addEventListener('load',registerAndGo);
 })();
@@ -43,9 +72,10 @@
 <body>
 <div class="ie-fixMinHeight"><main class="main"><div class="wrap">
 <h1>ErnestoNet</h1>
-<p class="info">Verificando seu aparelho e conectando à internet…</p>
-<p id="device-message" class="info"></p>
-<p><a href="$(link-redirect)">Continuar</a></p>
+<p class="info">Verificando o pagamento e registrando seu aparelho…</p>
+<p id="device-message" class="info" aria-live="polite"></p>
+<p><a href="$(link-logout)">Sair</a></p>
 </div></main></div>
+<noscript>Ative o JavaScript para validar seu acesso. <a href="$(link-logout)">Sair</a>.</noscript>
 </body>
 </html>
