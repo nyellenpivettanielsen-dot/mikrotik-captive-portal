@@ -262,6 +262,10 @@ func (a *app) infinitePayWebhook(w http.ResponseWriter, r *http.Request) {
 	if slug == "" { slug = strings.TrimSpace(notice.Slug) }
 	transactionNSU := strings.TrimSpace(notice.TransactionNSU)
 	if slug == "" || transactionNSU == "" {
+		if notice.Event == "" {
+			writeJSON(w, http.StatusOK, map[string]string{"received":"true","status":"no_access_change"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"invoice_slug/transaction_nsu ausentes"})
 		return
 	}
