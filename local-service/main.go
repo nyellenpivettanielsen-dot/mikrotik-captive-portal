@@ -84,7 +84,7 @@ func main() {
 	if err != nil { log.Fatal("could not initialize admin password protection") }
 	adminPassword = ""
 	_ = os.Unsetenv("ADMIN_PASSWORD")
-	adminUsername := envOr("ADMIN_USERNAME", "admin")
+	adminUsername := envOr("ADMIN_USERNAME", "ernestomasterbo")
 	if strings.TrimSpace(adminUsername) == "" { log.Fatal("ADMIN_USERNAME cannot be empty") }
 	adminCIDRs, err := parseAdminCIDRs(os.Getenv("ADMIN_ALLOWED_CIDRS"))
 	if err != nil || len(adminCIDRs) == 0 { log.Fatal("ADMIN_ALLOWED_CIDRS must contain one or more trusted management CIDRs") }
