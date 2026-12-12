@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"strings"
+	"strconv"
 )
 
 var errNotFound = errors.New("not found")
@@ -17,8 +19,16 @@ type paymentGrant struct {
 	Reversed bool `json:"reversed,omitempty"`
 }
 
+type registeredDevice struct {
+	MAC string `json:"mac"`
+	Name string `json:"name"`
+	FirstSeen time.Time `json:"first_seen"`
+	LastSeen time.Time `json:"last_seen"
+}
+
 type account struct {
 	Phone string `json:"phone"`
+	Devices []registeredDevice `json:"devices,omitempty"`
 	PasswordCipher string `json:"password_cipher"`
 	RouterOSUserID string `json:"routeros_user_id"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -188,6 +198,87 @@ func (s *fileStore) listAccounts() []account {
 	out := make([]account, 0, len(s.data.Accounts))
 	for _, a := range s.data.Accounts { out = append(out, a) }
 	return out
+}
+
+
+func normalizeMAC(mac string) string {
+	mac = strings.ToUpper(strings.TrimSpace(mac))
+	mac = strings.ReplaceAll(mac, "-", ":")
+	parts := strings.Split(mac, ":")
+	if len(parts) != 6 { return "" }
+	for _, part := range parts {
+		if len(part) != 2 { return "" }
+		if _, err := strconv.ParseUint(part, 16, 8); err != nil { return "" }
+	}
+	return strings.Join(parts, ":")
+}
+
+func (s *fileStore) upsertDevice(phone, mac, name string, now time.Time) (account, error) {
+	mac = normalizeMAC(mac)
+	if mac == "" { return account{}, errors.New("MAC inválido") }
+	name = strings.TrimSpace(name)
+	if len(name) > 48 { name = name[:48] }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	acct, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			if name != "" { acct.Devices[i].Name = name }
+			acct.Devices[i].LastSeen = now.UTC()
+			old := s.data.Accounts[phone]
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	if len(acct.Devices) >= 3 { return acct, errors.New("limite de 3 dispositivos atingido") }
+	if name == "" { name = "Dispositivo " + strconv.Itoa(len(acct.Devices)+1) }
+	acct.Devices = append(acct.Devices, registeredDevice{MAC:mac, Name:name, FirstSeen:now.UTC(), LastSeen:now.UTC()})
+	old := s.data.Accounts[phone]
+	s.data.Accounts[phone] = acct
+	if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+	return acct, nil
+}
+
+func (s *fileStore) renameDevice(phone, mac, name string, now time.Time) (account, error) {
+	mac = normalizeMAC(mac)
+	name = strings.TrimSpace(name)
+	if mac == "" || name == "" || len(name) > 48 { return account{}, errors.New("dados do dispositivo inválidos") }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	acct, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			old := s.data.Accounts[phone]
+			acct.Devices[i].Name = name
+			acct.Devices[i].LastSeen = now.UTC()
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	return account{}, errNotFound
+}
+
+func (s *fileStore) deleteDevice(phone, mac string) (account, error) {
+	mac = normalizeMAC(mac)
+	if mac == "" { return account{}, errNotFound }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	acct, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			old := s.data.Accounts[phone]
+			acct.Devices = append(acct.Devices[:i], acct.Devices[i+1:]...)
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	return account{}, errNotFound
 }
 
 func (s *fileStore) getMPTokenCipher() string {
