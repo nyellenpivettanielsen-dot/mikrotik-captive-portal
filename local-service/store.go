@@ -28,6 +28,7 @@ type registeredDevice struct {
 }
 
 type account struct {
+	Name string `json:"name,omitempty"`
 	Phone string `json:"phone"`
 	Email string `json:"email,omitempty"`
 	Devices []registeredDevice `json:"devices,omitempty"`
