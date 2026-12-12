@@ -425,24 +425,16 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, exists := a.store.getAccount(req.Phone)
-	if exists {
-		oldPassword, err := a.vault.open(account.PasswordCipher)
-		if err != nil || subtle.ConstantTimeCompare([]byte(oldPassword), []byte(req.Password)) != 1 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"phone or password is incorrect"})
-			return
-		}
-		req.Name = account.Name
-	} else {
-		id, err := a.router.findUser(r.Context(), req.Phone)
-		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Hotspot service temporarily unavailable"})
-			return
-		}
-		if id != "" {
-			writeJSON(w, http.StatusConflict, map[string]string{"error":"this phone is already registered; contact the administrator to migrate the account"})
-			return
-		}
+	if !exists {
+		writeJSON(w, http.StatusConflict, map[string]string{"error":"crie seu cadastro com nome, telefone, e-mail e senha antes de comprar um plano"})
+		return
 	}
+	oldPassword, err := a.vault.open(account.PasswordCipher)
+	if err != nil || subtle.ConstantTimeCompare([]byte(oldPassword), []byte(req.Password)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"phone or password is incorrect"})
+		return
+	}
+	req.Name = account.Name
 
 	publicID, err := randomID()
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not create payment"}); return }
