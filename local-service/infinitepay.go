@@ -24,6 +24,7 @@ type infinitePayLinkRequest struct {
 	RedirectURL string `json:"redirect_url,omitempty"`
 	WebhookURL string `json:"webhook_url,omitempty"`
 	Customer struct {
+		Name string `json:"name,omitempty"`
 		Email string `json:"email,omitempty"`
 		PhoneNumber string `json:"phone_number,omitempty"`
 	} `json:"customer,omitempty"`
@@ -57,6 +58,7 @@ func (p *paymentClient) createInfinitePay(ctx context.Context, req createPayment
 		Price int64 `json:"price"`
 		Quantity int `json:"quantity"`
 	}{Description:"ErnestoNet — acesso à internet por 24 horas", Price:price, Quantity:1})
+	body.Customer.Name = req.Name
 	body.Customer.Email = req.Email
 	if req.Phone != "" { body.Customer.PhoneNumber = "+55" + req.Phone }
 	body.Options.SinglePayment = true
@@ -89,7 +91,7 @@ func (p *paymentClient) createInfinitePay(ctx context.Context, req createPayment
 	now := time.Now().UTC()
 	return order{
 		PublicID:publicID, ProviderID:publicID, Provider:"infinitepay",
-		ProviderHandle:handle, Phone:req.Phone, Email:req.Email,
+		ProviderHandle:handle, Name:req.Name, Phone:req.Phone, Email:req.Email,
 		Status:"pending", AmountCents:price, TicketURL:link,
 		CreatedAt:now, UpdatedAt:now,
 	}, nil
