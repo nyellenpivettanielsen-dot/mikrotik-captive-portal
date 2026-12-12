@@ -483,3 +483,15 @@ func TestPublicConfigDisablesPixUntilTokenConfigured(t *testing.T) {
 	if got["pix_enabled"] != false { t.Fatalf("pix_enabled should be false: %v",got) }
 	if got["price_cents"] != float64(1500) { t.Fatalf("price_cents=%v",got["price_cents"]) }
 }
+
+
+func TestRecomputeExpiryIncludesAdministratorGrant(t *testing.T) {
+	base := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	manual := base.Add(24*time.Hour)
+	acct := account{ManualUntil:manual}
+	expiry, last := recomputeExpiry(acct)
+	if !expiry.Equal(manual) || last != "" { t.Fatalf("manual expiry=%s last=%s", expiry, last) }
+	acct.Grants = []paymentGrant{{PaymentID:"paid",ApprovedAt:base}}
+	expiry, last = recomputeExpiry(acct)
+	if want := manual.Add(24*time.Hour); !expiry.Equal(want) || last != "paid" { t.Fatalf("paid renewal after manual grant: expiry=%s last=%s want=%s",expiry,last,want) }
+}
