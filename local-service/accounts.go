@@ -31,6 +31,8 @@ func (a *app) registerAccount(w http.ResponseWriter, r *http.Request) {
 	if !validPhone(req.Phone)||!validEmail(req.Email)||len(req.Password)<8||len(req.Password)>72 {
 		writeJSON(w,http.StatusBadRequest,map[string]string{"error":"informe telefone, e-mail válido e senha de 8 a 72 caracteres"}); return
 	}
+	a.createMu.Lock()
+	defer a.createMu.Unlock()
 	if _,exists:=a.store.getAccount(req.Phone); exists {
 		writeJSON(w,http.StatusConflict,map[string]string{"error":"este telefone já possui cadastro; entre na sua conta"}); return
 	}
