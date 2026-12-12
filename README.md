@@ -12,7 +12,7 @@ Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX
 - Até 3 dispositivos cadastrados permanentemente por conta, identificados por MAC, e até 3 sessões simultâneas.
 - Sem limitação artificial de velocidade ou franquia de dados.
 - Sem limite de banda imposto pelo perfil do projeto.
-- Trial de 10 minutos, reset em 1 dia.
+- Sem teste gratuito: o acesso à internet exige um plano pago ativo.
 - Cadastro/login por telefone e senha; renovação com a mesma identidade.
 - Mercado Pago Pix com confirmação consultada pelo backend.
 - Painel administrativo local para trocar Access Token, restrito por senha e IP.
