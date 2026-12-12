@@ -43,8 +43,8 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Executar routeros/16-create-local-directories-template.rsc. Detecta flash/ e copia a pasta Hotspot atual sem sobrescrevê-la.
 2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, incluindo `login.html`, `account-portal.js`, `status.html`, `pix-config.js`, `pix-checkout.js`, `device-registry.js`, `css/` e demais recursos locais. Copiar também o `alogin.html` da raiz do repositório para appRoot/portal/alogin.html. Preserve páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
-4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo em “Meus aparelhos”.
-5. Não habilitar o método `trial` no perfil Hotspot. ErnestoNet não oferece acesso gratuito; somente usuários provisionados após aprovação do PIX podem entrar.
+4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend. O backend mantém no máximo três MACs registrados por conta; o quarto login é desconectado até que o cliente remova um aparelho antigo no painel da conta.
+5. Não habilitar `trial` manualmente nesta etapa. Depois de criar o servidor Hotspot na etapa 6, executar `routeros/21-trial-10min-template.rsc`; ele ativa 10 minutos por MAC e reset de 3650 dias.
 
 ## Etapa 3 — relógio e certificado público
 
@@ -77,9 +77,10 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
 2. Acessar /admin a partir do IP administrativo permitido e inserir Access Token Mercado Pago de teste.
 3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
-4. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, login pago, bloqueio de conta sem pagamento, Pix de teste, recuperação da cobrança, aprovação, renovação, 3 sessões e vencimento.
-5. Aprovar todos os testes de aceitação.
-6. Somente depois conectar roteador Wi-Fi em AP/Bridge.
+4. Executar `routeros/21-trial-10min-template.rsc` para ativar a degustação de 10 minutos por MAC (aproximadamente uma vez por aparelho).
+5. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, cadastro, painel do cliente, login pago, bloqueio de conta sem pagamento, PIX de teste, recuperação da cobrança, aprovação, renovação, 3 sessões, trial e vencimento.
+6. Aprovar todos os testes de aceitação.
+7. Somente depois conectar roteador Wi-Fi em AP/Bridge.
 
 Procedimento de restauração: `docs/USB-BACKUP-RESTORE.md`.
 
