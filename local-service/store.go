@@ -33,9 +33,11 @@ type account struct {
 type storeData struct {
 	Orders map[string]order `json:"orders"`
 	Accounts map[string]account `json:"accounts"`
+	Settings storeSettings `json:"settings"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
 	MPAccountID int64 `json:"mp_account_id,omitempty"`
 }
+type storeSettings struct { PriceCents int64 `json:"price_cents"` }
 
 type fileStore struct {
 	mu sync.RWMutex
@@ -61,6 +63,22 @@ func newFileStore(path string) (*fileStore, error) {
 	return s, nil
 }
 
+func (s *fileStore) initializePrice(fallback int64) error {
+	if fallback < 100 || fallback > 100000000 { return errors.New("price must be between R$ 1,00 and R$ 1.000.000,00") }
+	s.mu.Lock(); defer s.mu.Unlock()
+	if s.data.Settings.PriceCents >= 100 { return nil }
+	s.data.Settings.PriceCents = fallback
+	if err := s.flushLocked(); err != nil { s.data.Settings.PriceCents = 0; return err }
+	return nil
+}
+func (s *fileStore) getPriceCents() int64 { s.mu.RLock(); defer s.mu.RUnlock(); return s.data.Settings.PriceCents }
+func (s *fileStore) setPriceCents(price int64) error {
+	if price < 100 || price > 100000000 { return errors.New("price must be between R$ 1,00 and R$ 1.000.000,00") }
+	s.mu.Lock(); defer s.mu.Unlock()
+	old := s.data.Settings.PriceCents; s.data.Settings.PriceCents = price
+	if err := s.flushLocked(); err != nil { s.data.Settings.PriceCents = old; return err }
+	return nil
+}
 func (s *fileStore) put(o order) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

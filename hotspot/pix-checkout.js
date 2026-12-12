@@ -18,6 +18,20 @@
   var activePaymentId = null;
   var polling = false;
   var pollDeadline = 0;
+  var currentPriceCents = 1500;
+  function money(cents) { return "R$ " + (cents / 100).toFixed(2).replace(".", ","); }
+  function refreshPublicConfig() {
+    if (!apiBase) return;
+    request("/api/v1/config", { method: "GET" }).then(function (config) {
+      if (typeof config.price_cents === "number" && config.price_cents >= 100) currentPriceCents = config.price_cents;
+      if (!polling) {
+        submit.disabled = !config.pix_enabled; recoverSubmit.disabled = !config.pix_enabled;
+        submit.textContent = config.pix_enabled ? "Gerar Pix de " + money(currentPriceCents) + " por 30 dias" : "Pix ainda não configurado";
+        if (config.pix_enabled) message("Valor atual: " + money(currentPriceCents) + " por 30 dias. Informe seus dados para gerar o Pix ou recupere uma cobrança.");
+        else message("Pix ainda não disponível. O administrador precisa configurar a conta Mercado Pago no painel local.");
+      }
+    }).catch(function () { if (!polling) message("Serviço Pix indisponível no momento. Tente novamente mais tarde."); });
+  }
   function message(text) { result.textContent = text; }
   function request(path, options) {
     return fetch(apiBase + path, options).then(function (response) {
@@ -27,20 +41,7 @@
       });
     });
   }
-  if (apiBase) {
-    request("/api/v1/config", { method: "GET" }).then(function (config) {
-      if (!config.pix_enabled) {
-        message("Pix ainda não disponível. O administrador precisa configurar a conta Mercado Pago no painel local.");
-        return;
-      }
-      submit.disabled = false;
-      submit.textContent = "Gerar Pix de R$ 15,00";
-      recoverSubmit.disabled = false;
-      message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
-    }).catch(function () {
-      message("Serviço Pix indisponível no momento. Tente novamente mais tarde.");
-    });
-  }
+  if (apiBase) { refreshPublicConfig(); window.setInterval(refreshPublicConfig, 30000); }
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     if (!apiBase || polling) return;

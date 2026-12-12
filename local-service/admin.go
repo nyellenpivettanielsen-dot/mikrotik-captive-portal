@@ -26,7 +26,7 @@ func (a *app) adminPage(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) adminStatus(w http.ResponseWriter, r *http.Request) {
 	if a.payments.currentToken() == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"configured":false, "price_cents":a.payments.priceCents})
+		writeJSON(w, http.StatusOK, map[string]any{"configured":false, "price_cents":a.payments.currentPriceCents()})
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -46,8 +46,8 @@ func (a *app) adminStatus(w http.ResponseWriter, r *http.Request) {
 		"configured": true,
 		"account_id": account.ID,
 		"nickname": account.Nickname,
-		"price_cents": a.payments.priceCents,
-		"plan_duration_hours": 24,
+		"price_cents": a.payments.currentPriceCents(),
+		"plan_duration_days": 30,
 	})
 }
 
@@ -99,4 +99,17 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		"same_merchant": previousAccountID != 0 && previousAccountID == account.ID,
 		"first_setup": previousAccountID == 0,
 	})
+}
+
+func (a *app) adminSetSettings(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Origin") != "https://" + r.Host { http.Error(w, "origin not allowed", http.StatusForbidden); return }
+	r.Body = http.MaxBytesReader(w, r.Body, 2*1024)
+	var req struct { PriceCents int64 `json:"price_cents"` }
+	dec := json.NewDecoder(r.Body); dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"requisição inválida"}); return }
+	if req.PriceCents < 100 || req.PriceCents > 100000000 { writeJSON(w, http.StatusBadRequest, map[string]string{"error":"o preço deve ficar entre R$ 1,00 e R$ 1.000.000,00"}); return }
+	if err := a.store.setPriceCents(req.PriceCents); err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível salvar o preço"}); return }
+	a.payments.setPriceCents(req.PriceCents)
+	log.Printf("Hotspot plan price updated: price_cents=%d", req.PriceCents)
+	writeJSON(w, http.StatusOK, map[string]any{"saved":true,"price_cents":req.PriceCents,"plan_duration_days":30})
 }

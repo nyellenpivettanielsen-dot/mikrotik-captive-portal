@@ -80,12 +80,14 @@ func main() {
 	if err != nil || len(adminCIDRs) == 0 { log.Fatal("ADMIN_ALLOWED_CIDRS must contain one or more trusted management CIDRs") }
 
 	priceCents, err := strconv.ParseInt(envOr("PRICE_CENTS", "1500"), 10, 64)
-	if err != nil || priceCents < 100 { log.Fatal("PRICE_CENTS must be an integer of at least 100") }
+	if err != nil || priceCents < 100 || priceCents > 100000000 { log.Fatal("PRICE_CENTS must be between 100 and 100000000 cents") }
+	if err := store.initializePrice(priceCents); err != nil { log.Fatalf("initialize persisted price: %v", err) }
+	priceCents = store.getPriceCents()
 	paymentHTTP := &http.Client{Timeout: 12 * time.Second}
 	a := &app{
 		payments: &paymentClient{token: token, http: paymentHTTP, priceCents: priceCents},
 		router: router, vault: vault, store: store,
-		origin: portalOrigin, profile: envOr("HOTSPOT_PROFILE", "plano-24h"),
+		origin: portalOrigin, profile: envOr("HOTSPOT_PROFILE", "plano-30d"),
 		adminPassword: adminPassword, adminCIDRs: adminCIDRs,
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
@@ -105,6 +107,7 @@ func main() {
 	mux.Handle("GET /admin", a.adminOnly(http.HandlerFunc(a.adminPage)))
 	mux.Handle("GET /admin/api/status", a.adminOnly(http.HandlerFunc(a.adminStatus)))
 	mux.Handle("POST /admin/api/token", a.adminOnly(http.HandlerFunc(a.adminSetToken)))
+	mux.Handle("POST /admin/api/settings", a.adminOnly(http.HandlerFunc(a.adminSetSettings)))
 
 	server := &http.Server{
 		Addr: envOr("LISTEN_ADDR", ":8443"),
@@ -219,7 +222,7 @@ type createPaymentRequest struct {
 func (a *app) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"pix_enabled": a.payments.currentToken() != "",
-		"price_cents": a.payments.priceCents,
+		"price_cents": a.payments.currentPriceCents(),
 	})
 }
 
@@ -301,14 +304,14 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	intent := order{
 		PublicID:publicID, Phone:req.Phone, Email:req.Email,
 		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher, MPAccountID:mpAccountID,
-		Status:"creating", AmountCents:a.payments.priceCents,
+		Status:"creating", AmountCents:a.payments.currentPriceCents(),
 		CreatedAt:now, UpdatedAt:now,
 	}
 	if err := a.store.put(intent); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not reserve payment request"})
 		return
 	}
-	created, err := a.payments.create(r.Context(), req, publicID, token)
+	created, err := a.payments.create(r.Context(), req, publicID, token, intent.AmountCents)
 	if err != nil {
 		log.Printf("payment creation pending recovery for reference %s", publicID)
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
@@ -334,7 +337,7 @@ func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	if o.Status != "creating" || o.ProviderID != "" { return o, nil }
 	token, err := a.tokenForOrder(o)
 	if err != nil { return o, err }
-	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token)
+	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token, o.AmountCents)
 	if err != nil || !ok { return o, err }
 	found.Phone = o.Phone
 	found.CreatedAt = o.CreatedAt
@@ -551,7 +554,7 @@ func recomputeExpiry(acct account) (time.Time, string) {
 	for _, grant := range grants {
 		if grant.Reversed || grant.ApprovedAt.IsZero() { continue }
 		if expiry.Before(grant.ApprovedAt) { expiry = grant.ApprovedAt }
-		expiry = expiry.Add(24*time.Hour)
+		expiry = expiry.Add(30*24*time.Hour)
 		lastID = grant.PaymentID
 	}
 	return expiry, lastID

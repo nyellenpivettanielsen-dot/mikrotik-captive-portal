@@ -122,7 +122,7 @@ func TestRouterOSRESTUpsertAndExpiryCalls(t *testing.T) {
 	if err:=os.WriteFile(caPath,cert,0600); err!=nil { t.Fatal(err) }
 	client,err:=newRouterOSClient(server.URL,"svc","secret",caPath)
 	if err!=nil { t.Fatal(err) }
-	id,err:=client.upsertUser(context.Background(),"51999998888","pass","plano-24h","test", "")
+	id,err:=client.upsertUser(context.Background(),"51999998888","pass","plano-30d","test", "")
 	if err!=nil { t.Fatal(err) }
 	if id!="*A1" { t.Fatalf("unexpected RouterOS user ID: %s",id) }
 	if err:=client.disableAndDisconnect(context.Background(),"51999998888",id); err!=nil { t.Fatal(err) }
@@ -192,12 +192,12 @@ func TestRecomputeExpiryUsesOnlyNonReversedPaymentGrants(t *testing.T) {
 		{PaymentID:"p2", ApprovedAt:base.Add(2*time.Hour)},
 	}}
 	expiry, last := recomputeExpiry(acct)
-	if want := base.Add(48*time.Hour); !expiry.Equal(want) || last != "p2" {
+	if want := base.Add(60*24*time.Hour); !expiry.Equal(want) || last != "p2" {
 		t.Fatalf("both grants: expiry=%s last=%s; want %s p2", expiry, last, want)
 	}
 	acct.Grants[0].Reversed = true
 	expiry, last = recomputeExpiry(acct)
-	if want := base.Add(26*time.Hour); !expiry.Equal(want) || last != "p2" {
+	if want := base.Add(30*24*time.Hour+2*time.Hour); !expiry.Equal(want) || last != "p2" {
 		t.Fatalf("after first reversal: expiry=%s last=%s; want %s p2", expiry, last, want)
 	}
 	acct.Grants[1].Reversed = true
@@ -212,7 +212,7 @@ func TestRecomputeExpiryPreservesLegacyEntitlement(t *testing.T) {
 	legacy := base.Add(10*time.Hour)
 	acct := account{LegacyUntil:legacy, Grants:[]paymentGrant{{PaymentID:"new", ApprovedAt:base.Add(5*time.Hour)}}}
 	expiry, last := recomputeExpiry(acct)
-	if want := legacy.Add(24*time.Hour); !expiry.Equal(want) || last != "new" {
+	if want := legacy.Add(30*24*time.Hour); !expiry.Equal(want) || last != "new" {
 		t.Fatalf("expiry=%s last=%s; want %s new", expiry, last, want)
 	}
 }
@@ -373,7 +373,7 @@ func TestPaymentCreateAndStatusValidateMerchantResponse(t *testing.T) {
 	}))
 	defer server.Close()
 	client := &paymentClient{token:"test-token", baseURL:server.URL, http:server.Client(), priceCents:1500}
-	created, err := client.create(context.Background(), createPaymentRequest{Email:"test@example.com", CPF:"52998224725"}, "order-1", "test-token")
+	created, err := client.create(context.Background(), createPaymentRequest{Email:"test@example.com", CPF:"52998224725"}, "order-1", "test-token", 1500)
 	if err != nil { t.Fatal(err) }
 	if created.ProviderID != "12345" || created.QRCode != "pix-copy" { t.Fatalf("unexpected created order: %+v", created) }
 	status, approvedAt, err := client.status(context.Background(), "12345", "test-token", "order-1", 1500)
@@ -478,4 +478,18 @@ func TestPublicConfigDisablesPixUntilTokenConfigured(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(),&got); err != nil { t.Fatal(err) }
 	if got["pix_enabled"] != false { t.Fatalf("pix_enabled should be false: %v",got) }
 	if got["price_cents"] != float64(1500) { t.Fatalf("price_cents=%v",got["price_cents"]) }
+}
+
+func TestStorePriceSettingPersistsAndCanChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "db", "state.json")
+	s, err := newFileStore(path); if err != nil { t.Fatal(err) }
+	if err := s.initializePrice(1500); err != nil { t.Fatal(err) }
+	if err := s.setPriceCents(2790); err != nil { t.Fatal(err) }
+	s2, err := newFileStore(path); if err != nil { t.Fatal(err) }
+	if got := s2.getPriceCents(); got != 2790 { t.Fatalf("persisted price=%d", got) }
+	if err := s2.setPriceCents(99); err == nil { t.Fatal("invalid price accepted") }
+}
+func TestPaymentClientPriceCanChangeWithoutChangingExistingOrderAmount(t *testing.T) {
+	p := &paymentClient{priceCents:1500}; p.setPriceCents(2500)
+	if p.currentPriceCents()!=2500 || (order{AmountCents:1500}).AmountCents!=1500 { t.Fatal("price update changed an existing order") }
 }

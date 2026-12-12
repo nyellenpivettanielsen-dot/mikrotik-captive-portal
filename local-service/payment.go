@@ -125,18 +125,15 @@ func (p *paymentClient) setToken(token string) {
 	p.mu.Unlock()
 }
 
-func (p *paymentClient) currentToken() string {
-	p.mu.RLock()
-	defer p.mu.RUnlock()
-	return p.token
-}
-
-func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, publicID, token string) (order, error) {
+func (p *paymentClient) currentToken() string { p.mu.RLock(); defer p.mu.RUnlock(); return p.token }
+func (p *paymentClient) currentPriceCents() int64 { p.mu.RLock(); defer p.mu.RUnlock(); return p.priceCents }
+func (p *paymentClient) setPriceCents(price int64) { p.mu.Lock(); p.priceCents = price; p.mu.Unlock() }
+func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, publicID, token string, amountCents int64) (order, error) {
 	if token == "" { return order{}, fmt.Errorf("Mercado Pago token is not configured") }
-	if p.priceCents < 100 { return order{}, fmt.Errorf("invalid PRICE_CENTS") }
+	if amountCents < 100 { return order{}, fmt.Errorf("invalid payment amount") }
 	body := createPaymentBody{
-		TransactionAmount: float64(p.priceCents)/100,
-		Description: "Acesso Hotspot — 24 horas",
+		TransactionAmount: float64(amountCents)/100,
+		Description: "Acesso Hotspot — 30 dias",
 		PaymentMethodID: "pix",
 		ExternalReference: publicID,
 		DateOfExpiration: time.Now().UTC().Add(30*time.Minute).Format(time.RFC3339),
@@ -160,7 +157,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	var result mpCreateResponse
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1024*1024)).Decode(&result); err != nil { return order{}, err }
 	if result.ID == 0 || result.ExternalReference != publicID || result.CurrencyID != "BRL" ||
-		int64(result.TransactionAmount*100+0.5) != p.priceCents ||
+		int64(result.TransactionAmount*100+0.5) != amountCents ||
 		result.PointOfInteraction.TransactionData.QRCode == "" {
 		return order{}, fmt.Errorf("provider response missing Pix data")
 	}
@@ -169,7 +166,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	o := order{
 		PublicID: publicID, ProviderID: strconv.FormatInt(result.ID, 10),
 		Email: req.Email, Phone: req.Phone, Status: status,
-		AmountCents: p.priceCents,
+		AmountCents: amountCents,
 		QRCode: result.PointOfInteraction.TransactionData.QRCode,
 		QRCodeBase64: result.PointOfInteraction.TransactionData.QRCodeBase64,
 		TicketURL: result.PointOfInteraction.TransactionData.TicketURL,
@@ -201,7 +198,7 @@ func (p *paymentClient) status(ctx context.Context, providerID, token, expectedR
 }
 
 
-func (p *paymentClient) findByExternalReference(ctx context.Context, reference, token string) (order, bool, error) {
+func (p *paymentClient) findByExternalReference(ctx context.Context, reference, token string, expectedAmount int64) (order, bool, error) {
 	if token == "" { return order{}, false, fmt.Errorf("payment credential unavailable") }
 	endpoint := p.baseURLValue() + "/v1/payments/search?external_reference=" + url.QueryEscape(reference)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
@@ -217,7 +214,7 @@ func (p *paymentClient) findByExternalReference(ctx context.Context, reference, 
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1024*1024)).Decode(&result); err != nil { return order{}, false, err }
 	for _, item := range result.Results {
 		if item.ID == 0 || item.ExternalReference != reference || item.CurrencyID != "BRL" ||
-			int64(item.TransactionAmount*100+0.5) != p.priceCents { continue }
+			int64(item.TransactionAmount*100+0.5) != expectedAmount { continue }
 		now := time.Now().UTC()
 		o := order{
 			PublicID: reference,
