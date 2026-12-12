@@ -226,6 +226,7 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
 
 type deviceSessionRequest struct {
 	Phone string `json:"phone"`
+	IP string `json:"ip"`
 }
 
 type deviceCredentialsRequest struct {
@@ -288,7 +289,8 @@ func (a *app) registerSessionDevice(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"usuário inválido"})
 		return
 	}
-	ip := clientIP(r)
+	ip := strings.TrimSpace(req.IP)
+	if net.ParseIP(ip) == nil { ip = clientIP(r) }
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	device, err := a.router.findHotspotDevice(ctx, req.Phone, ip)
