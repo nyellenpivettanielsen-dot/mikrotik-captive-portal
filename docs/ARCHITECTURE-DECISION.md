@@ -1,40 +1,32 @@
-# Decisão de arquitetura — serviço local no E50UG
+# Decisão de arquitetura — ErnestoNet
 
-## Decisão do proprietário
-Tentar a opção A: executar o serviço de pagamentos dentro do MikroTik, sem VPS. O runtime usa Container do RouterOS, mas isso não equivale a RouterOS nativo puro e depende de compatibilidade e armazenamento.
+## Estado desta decisão
 
-## Compatibilidade conhecida
-- E50UG / hEX Refresh: EN7562CT, 2 núcleos a 950 MHz, 512 MB RAM, 128 MB NAND.
-- A documentação MikroTik informa que EN7562CT aceita somente imagens arm32v5 no Container.
-- A MikroTik recomenda armazenamento externo e desaconselha usar a NAND interna para volumes de container.
-- Este projeto não assume USB. Portanto, só avançar se o diagnóstico confirmar espaço suficiente, pacote disponível e tamanho da imagem com margem segura.
+Este documento substitui a proposta inicial centrada somente no Mercado Pago. O desenho atual mantém o backend local no MikroTik e suporta dois adaptadores de pagamento: Mercado Pago e InfinitePay Checkout Integrado.
 
-## Implementação no GitHub
-O protótipo Go:
-- cria pagamentos Pix de R$ 15,00 via Mercado Pago;
-- retorna QR Code/copia e cola e consulta status pelo backend;
-- cifra senhas de clientes em repouso com AES-256-GCM;
-- usa REST RouterOS por HTTPS com validação de certificado;
-- provisiona usuário Hotspot após aprovação;
-- renova o vencimento somando 24h ao prazo atual, ou iniciando novo prazo se expirado;
-- desabilita o usuário e desconecta sessões quando vence;
-- persiste pedidos/contas em JSON no volume local e retoma processamento após reinício.
+## Decisões atuais
 
-O portal tem UI de checkout, mas a URL da API permanece vazia e o botão desativado até validar rede, firewall, CORS e certificado. O status aprovado só informa acesso liberado quando o serviço confirma provisionamento.
+- E50UG / RouterOS 7.20.8, Container ARMv5.
+- Portal, backend Go, cadastro, estado e credenciais cifradas dentro do roteador; sem VPS ou banco de aplicação externo.
+- NAND interna para runtime e estado por requisito; USB somente backup, apesar da recomendação MikroTik por armazenamento externo. A implantação depende de medição física de espaço.
+- Plano padrão R$ 15,00 por 24 horas corridas, até três MACs persistentes e três sessões simultâneas por conta.
+- Cadastro por nome, telefone, e-mail e senha.
+- Janela temporária de 10 minutos por MAC para acessar o portal e concluir o pagamento; não é degustação nem plano gratuito.
+- Pagamento pendente ou não confirmado nunca libera acesso.
+- Mercado Pago é consultado pela API server-side, com validação de referência, valor e moeda.
+- InfinitePay cria link de checkout; o webhook não tem assinatura e é confirmado no `/payment_check` antes de provisionar. O retorno do comprador também pode confirmar.
+- Cada provedor tem adaptador próprio. Não há promessa de compatibilidade universal com qualquer gateway.
+- Painel administrativo lista cadastro e sessões reais; nome de aparelho vem do cliente ou hostname DHCP. Sem informação, exibe “Não identificado pelo roteador”.
+- O listener público InfinitePay fica isolado em HTTPS TCP/8444 e não expõe APIs gerais ou painel administrativo.
 
-## Riscos e controles
-- O container roda como root para gravar no volume persistente.
-- O usuário REST precisa de read,write,api,rest-api. A permissão write é ampla; restringir usuário por IP /32, www-ssl available-from, firewall e certificado TLS.
-- Segredos ficam no ambiente do container, nunca no browser ou Git.
-- A senha Hotspot é cifrada com AES-GCM; chave e banco precisam ser copiados juntos.
-- JSON local não é banco transacional e precisa de retenção, backup e teste de falha elétrica.
-- Estornos/chargebacks ainda não revogam automaticamente o acesso.
-- Painel administrativo para trocar conta Mercado Pago ainda não existe.
+## Limitações aceitas
 
-## Próximos passos
-1. Executar preflight somente leitura e verificar espaço NAND.
-2. Confirmar pacote container e compilar imagem arm32v5 fora do roteador.
-3. Validar VETH, firewall, HTTPS/REST e certificados com usuário dedicado.
-4. Homologar pagamento de teste, provisionamento, renovação, expiração e reboot.
-5. Implementar painel administrativo e fluxo de estorno antes de produção.
-6. Se o espaço NAND for insuficiente ou o risco for inaceitável, interromper a opção A sem alterar o equipamento.
+- InfinitePay Checkout não oferece sandbox; exige transação real baixa para homologar.
+- Cartão permanece habilitado no InfinitePay Checkout mesmo com Pix habilitado.
+- CGNAT impede webhook de entrada; a confirmação então depende do retorno do comprador ao portal.
+- InfinitePay não oferece endpoint de estorno documentado para reconciliação automática confiável; avisos unsigned são sinalizados para revisão manual.
+- Nenhum CI substitui teste de rede, certificado, Container, NAND, Hotspot e backup no E50UG físico.
+
+## Critério de produção
+
+Todos os testes físicos e de aceitação devem passar antes de liberar clientes ou pagamentos reais. O PR deve permanecer draft até a homologação.
