@@ -18,7 +18,7 @@
  function go(){
   if(redirected)return;
   redirected=true;
-  location.href=unescape('$(link-redirect-esc)');
+  location.href='https://$(hostname)/status.html?phone=$(username-esc)&ip=$(ip)';
  }
  function failClosed(message){
   if(redirected)return;
