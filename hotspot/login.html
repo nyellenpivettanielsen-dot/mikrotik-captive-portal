@@ -15,7 +15,7 @@ h1{font-size:26px!important;color:#17365a;margin:0 0 6px}.subtitle{color:#66758a
 .foot{color:#8b98a9;font-size:12px;text-align:center;margin-top:20px}.help{font-size:13px;color:#68798e;line-height:1.5}
 .dashboard-card{background:#f6f9fc;border:1px solid #e1e8f0;border-radius:12px;padding:14px;margin:12px 0}.dashboard-card h2{font-size:18px;color:#17365a;margin:0 0 10px}.metric{font-size:24px;font-weight:750;color:#1d4f80}.muted{color:#66758a;font-size:13px}.device{padding:10px 0;border-bottom:1px solid #e2e8f0}.device:last-child{border-bottom:0}.device button{margin:5px 5px 0 0;padding:7px 10px;border:0;border-radius:7px;background:#e2ebf5;color:#234568;font-weight:650}
 .trial{display:block;margin-top:14px;padding:12px;text-align:center;background:#eaf6ee;border:1px solid #cce8d4;border-radius:9px;color:#17623a;font-weight:700;text-decoration:none}
-.logo-mark{width:42px;height:42px;border-radius:12px;background:#173e66;color:white;display:grid;place-items:center;margin:0 auto 12px;font-weight:800;font-size:18px}
+#pix-checkout-link{display:block;text-align:center;text-decoration:none;line-height:46px}.logo-mark{width:42px;height:42px;border-radius:12px;background:#173e66;color:white;display:grid;place-items:center;margin:0 auto 12px;font-weight:800;font-size:18px}
 </style>
 $(if chap-id)
 <script src="/md5.js"></script>
@@ -74,8 +74,8 @@ $(endif)
 <label class="field-label" for="pix-recover-password">Senha</label><input class="field" id="pix-recover-password" name="password" type="password" placeholder="Sua senha" autocomplete="current-password" minlength="8" maxlength="72" required>
 <button class="submit" id="pix-recover-submit" type="submit" disabled>Recuperar PIX</button>
 </form>
-<div id="pix-result" class="notice" aria-live="polite">O pagamento será habilitado após a configuração do Mercado Pago pelo administrador.</div>
-<div id="pix-qr-wrap" hidden><img id="pix-qr" alt="QR Code PIX" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px"><label class="field-label" for="pix-copy">PIX copia e cola</label><textarea class="field" id="pix-copy" rows="4" readonly></textarea><button class="submit" id="pix-copy-button" type="button">Copiar código PIX</button></div>
+<div id="pix-result" class="notice" aria-live="polite">O pagamento será habilitado após a configuração do provedor pelo administrador.</div>
+<div id="pix-qr-wrap" hidden><a id="pix-checkout-link" class="submit" href="#" target="_blank" rel="noopener" hidden>Continuar para o pagamento</a><img id="pix-qr" alt="QR Code PIX" style="display:block;max-width:220px;margin:12px auto;background:#fff;padding:10px;border-radius:8px"><label class="field-label" for="pix-copy">PIX copia e cola</label><textarea class="field" id="pix-copy" rows="4" readonly></textarea><button class="submit" id="pix-copy-button" type="button">Copiar código PIX</button></div>
 </section>
 $(if trial)
 <a class="trial" href="$(trial)">Acessar por 10 minutos para concluir o pagamento</a>
