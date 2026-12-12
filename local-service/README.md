@@ -44,7 +44,7 @@ Use `config.example.env` como referência. Segredos reais são configurados no W
 - `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.
 - `LISTEN_ADDR`: API local em `:8443`.
 - `INFINITEPAY_WEBHOOK_URL`: opcional; padrão `PORTAL_ORIGIN:8444/api/v1/webhooks/infinitepay`. Deve ser HTTPS público e encaminhado ao listener isolado.
-- `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_ALLOWED_CIDRS`: credenciais e IPs/CIDRs administrativos. Nunca use a rede inteira dos clientes.
+- `ADMIN_USERNAME` (padrão `ernestomasterbo`), `ADMIN_PASSWORD`, `ADMIN_ALLOWED_CIDRS`: credenciais e IPs/CIDRs administrativos. Nunca use a rede inteira dos clientes.
 
 ## Rotas
 
