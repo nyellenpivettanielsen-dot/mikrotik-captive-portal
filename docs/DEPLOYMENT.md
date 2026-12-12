@@ -75,7 +75,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 ## Etapa 6 — configuração e teste
 
 1. Configurar PORTAL_ORIGIN como https:// seguido do dns-name do IP Cloud.
-2. Acessar /admin a partir do IP administrativo permitido e configurar Mercado Pago (Access Token) ou InfinitePay (InfiniteTag e API Key). O provedor salvo por último fica ativo.
+2. Acessar /admin a partir do IP administrativo permitido e configurar Mercado Pago (Access Token) ou InfinitePay (ativar Checkout Integrado na conta e informar InfiniteTag e API Key). O provedor salvo por último fica ativo.
 3. Criar o servidor Hotspot com routeros/20-hotspot-server-template.rsc somente depois de confirmar IP e DHCP na LAN.
 4. Executar `routeros/21-trial-10min-template.rsc` para ativar a janela temporária de pagamento de 10 minutos por MAC (aproximadamente uma vez por aparelho).
 5. Conectar notebook por cabo à LAN e testar certificado, CORS, API, REST, cadastro com nome, painel do cliente, identificação de MAC/IP/hostname, login pago, janela de pagamento, Mercado Pago em sandbox e, se escolhido, InfinitePay com transação real de baixo valor (não existe sandbox).
