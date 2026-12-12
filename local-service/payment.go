@@ -213,7 +213,7 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	status := normalizeStatus(result.Status)
 	o := order{
 		PublicID: publicID, ProviderID: strconv.FormatInt(result.ID, 10), Provider:"mercadopago",
-		Email: req.Email, Phone: req.Phone, Status: status,
+		Name:req.Name, Email: req.Email, Phone: req.Phone, Status: status,
 		AmountCents: p.priceCents,
 		QRCode: result.PointOfInteraction.TransactionData.QRCode,
 		QRCodeBase64: result.PointOfInteraction.TransactionData.QRCodeBase64,
