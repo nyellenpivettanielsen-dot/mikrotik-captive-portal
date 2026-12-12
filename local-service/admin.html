@@ -39,7 +39,8 @@ function request(url,options){return fetch(url,Object.assign({credentials:"same-
 function show(text,kind){message.textContent=text;message.className="status "+(kind||"");}
 function fmtDate(v){if(!v||v==="0001-01-01T00:00:00Z")return "—";var d=new Date(v);return isNaN(d.getTime())?"—":d.toLocaleString("pt-BR");}
 function money(v){return "R$ "+(Number(v||0)/100).toFixed(2).replace(".",",");}
-function pill(v){var names={active:"Ativo",expired:"Vencido",blocked:"Bloqueado",no_plan:"Sem plano",approved:"Pago",pending:"Pendente",rejected:"Recusado",refunded:"Estornado",expired_payment:"Expirado",creating:"Criando"};var cls=v==="active"||v==="approved"?"active":v==="pending"||v==="creating"?"pending":v==="blocked"||v==="expired"||v==="rejected"||v==="refunded"?"blocked":"";return '<span class="pill '+cls+'">'+(names[v]||v||"—")+'</span>';}
+function esc(v){return String(v==null?"":v).replace(/[&<>"\']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","\'":"&#39;"}[ch];});}
+function pill(v){var names={active:"Ativo",expired:"Vencido",blocked:"Bloqueado",no_plan:"Sem plano",approved:"Pago",pending:"Pendente",rejected:"Recusado",refunded:"Estornado",expired_payment:"Expirado",creating:"Criando"};var cls=v==="active"||v==="approved"?"active":v==="pending"||v==="creating"?"pending":v==="blocked"||v==="expired"||v==="rejected"||v==="refunded"?"blocked":"";return '<span class="pill '+cls+'">'+esc(names[v]||v||"—")+'</span>';}
 function table(headers,rows){if(!rows.length)return '<p class="muted">Nenhum registro.</p>';return '<table><thead><tr>'+headers.map(function(h){return "<th>"+h+"</th>";}).join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table>';}
 function render(){
 if(!data)return;
@@ -48,8 +49,8 @@ document.getElementById("stats").innerHTML=[
 ["Clientes cadastrados",data.summary.customers],["Conectados agora",data.summary.connected],["Cobranças registradas",data.summary.payments],["PIX",data.pix_configured?"Configurado":"Pendente"]
 ].map(function(x){return '<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>';}).join("");
 var customers=data.accounts||[];
-document.getElementById("customer-table").innerHTML=table(["Telefone","Situação","Vencimento","Aparelhos","Ações"],customers.map(function(a){var actions='<button class="action danger" data-action="block" data-phone="'+a.phone+'">Bloquear</button><button class="action primary" data-action="release" data-phone="'+a.phone+'">Liberar</button>';return "<tr><td>"+a.phone+"</td><td>"+pill(a.status)+"</td><td>"+fmtDate(a.expires_at)+"</td><td>"+a.device_count+"/3</td><td>"+actions+"</td></tr>";}));
-document.getElementById("session-table").innerHTML=table(["Usuário","IP","MAC","Tempo conectado","Autenticação"],(data.active_sessions||[]).map(function(x){return "<tr><td>"+x.user+"</td><td>"+x.ip+"</td><td>"+x.mac+"</td><td>"+x.uptime+"</td><td>"+x.login_by+"</td></tr>";}));
+document.getElementById("customer-table").innerHTML=table(["Telefone","E-mail cadastrado","Situação","Vencimento","Aparelhos","Ações"],customers.map(function(a){var actions='<button class="action danger" data-action="block" data-phone="'+esc(a.phone)+'">Bloquear</button><button class="action primary" data-action="release" data-phone="'+esc(a.phone)+'">Liberar</button>';return "<tr><td>"+esc(a.phone)+"</td><td>"+esc(a.email||"Não informado")+"</td><td>"+pill(a.status)+"</td><td>"+fmtDate(a.expires_at)+"</td><td>"+a.device_count+"/3</td><td>"+actions+"</td></tr>";}));
+document.getElementById("session-table").innerHTML=table(["Dispositivo detectado","Conta responsável","E-mail","IP","MAC","Tempo conectado","Autenticação"],(data.active_sessions||[]).map(function(x){var owner=x.owner_status==="janela_pagamento"?"Acesso temporário para pagamento":(x.owner_phone||x.user||"Não identificado");return "<tr><td>"+esc(x.device_name||"Não identificado pelo roteador")+"</td><td>"+esc(owner)+"</td><td>"+esc(x.owner_email||"Não identificado")+"</td><td>"+esc(x.ip)+"</td><td>"+esc(x.mac)+"</td><td>"+esc(x.uptime)+"</td><td>"+esc(x.login_by)+"</td></tr>";}));
 var orders=(data.orders||[]).slice().sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
 var orderRows=orders.map(function(o){return "<tr><td>"+o.phone+"</td><td>"+pill(o.status)+"</td><td>"+money(o.amount_cents)+"</td><td>"+fmtDate(o.created_at)+"</td><td>"+fmtDate(o.approved_at)+"</td><td>"+(o.provisioned?"Sim":"Não")+"</td></tr>";});
 var tbl=table(["Telefone","Status","Valor","Criado em","Aprovado em","Liberado"],orderRows);
@@ -62,6 +63,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-acti
 request("/admin/api/status").then(function(v){document.getElementById("mp-status").textContent=v.configured?"Conta Mercado Pago conectada • ID "+v.account_id+" • "+(v.nickname||""):"Mercado Pago ainda não configurado.";}).catch(function(e){document.getElementById("mp-status").textContent=e.message;});
 document.getElementById("token-form").addEventListener("submit",function(e){e.preventDefault();var b=this.querySelector("button");b.disabled=true;request("/admin/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_token:document.getElementById("token").value})}).then(function(v){document.getElementById("token").value="";document.getElementById("mp-status").textContent="Token validado • conta "+v.account_id+" • "+(v.nickname||"");show("Meio de pagamento configurado com sucesso.","ok");refresh();}).catch(function(err){show(err.message,"error");}).finally(function(){b.disabled=false;});});
 refresh();
+window.setInterval(refresh,15000);
 }());
 </script>
 </body></html>
