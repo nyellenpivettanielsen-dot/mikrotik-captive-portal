@@ -402,8 +402,12 @@ func TestPaymentStatusRejectsWrongAmountOrCurrency(t *testing.T) {
 func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 	_, network, err := net.ParseCIDR("192.168.99.10/32")
 	if err != nil { t.Fatal(err) }
+	salt, hash, err := newAdminPasswordHash("a-very-long-test-admin-password")
+	if err != nil { t.Fatal(err) }
 	a := &app{
-		adminPassword:"a-very-long-test-admin-password",
+		adminUsername:"admin",
+		adminPasswordSalt:salt,
+		adminPasswordHash:hash,
 		adminCIDRs:[]*net.IPNet{network},
 		adminLimiter:newRateLimiter(10, time.Minute),
 	}
@@ -412,7 +416,7 @@ func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 	}))
 	req := httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
 	req.RemoteAddr = "192.168.99.10:50000"
-	req.SetBasicAuth("admin", a.adminPassword)
+	req.SetBasicAuth("admin", "a-very-long-test-admin-password")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent { t.Fatalf("allowed admin status=%d", rec.Code) }
