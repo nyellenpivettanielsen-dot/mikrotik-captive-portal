@@ -10,7 +10,7 @@
 | Validade | 24h corridas | Ledger usa date_approved | NTP, reboot e concorrência |
 | Velocidade | Sem limite do projeto | Perfil sem rate-limit | Verificar filas/limites globais |
 | Aparelhos | 3 dispositivos registrados por conta e até 3 sessões simultâneas | Registry persistente de MAC, verificação por sessão ativa RouterOS, remoção/renomeação; shared-users=3 | Testar 1/2/3/4 MACs, DHCP hostname, MAC aleatório e remoção |
-| Trial | 10m, reset 1d | Template pronto | Preservar login-by e testar MAC |
+| Acesso grátis | Não disponível | Portal sem aba de trial; conta Hotspot somente após PIX aprovado | Confirmar que `login-by` não contém `trial` |
 | Cadastro | Telefone + senha | Portal/backend; identidade de aparelho vinculada após login bem-sucedido | Teste ponta a ponta e registro de MAC |
 | Renovação | Mesma conta, +24h | Senha verificada e ledger | Teste antecipado/expirado |
 | Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
@@ -28,7 +28,6 @@
 
 - routeros/00-preflight.rsc
 - routeros/01-hotspot-profile.rsc
-- routeros/02-trial-profile.rsc
 - routeros/03-walled-garden-mercadopago.rsc (no-op seguro; API é server-side)
 - routeros/04-admin-security-template.rsc
 - routeros/06-usb-backup-template.rsc
