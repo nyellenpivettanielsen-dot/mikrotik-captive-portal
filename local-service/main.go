@@ -570,6 +570,7 @@ func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token)
 	if err != nil || !ok { return o, err }
 	found.Phone = o.Phone
+	found.Name = o.Name
 	found.CreatedAt = o.CreatedAt
 	found.Email = o.Email
 	found.PasswordCipher = o.PasswordCipher
