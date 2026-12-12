@@ -174,3 +174,20 @@ func (c *routerOSClient) disableAndDisconnect(ctx context.Context, username, id 
 	}
 	return nil
 }
+
+type hotspotActiveSession struct {
+	ID string `json:".id"`
+	User string `json:"user"`
+	Address string `json:"address"`
+	MAC string `json:"mac-address"`
+	Uptime string `json:"uptime"`
+	LoginBy string `json:"login-by"`
+}
+
+func (c *routerOSClient) listActiveSessions(ctx context.Context) ([]hotspotActiveSession, error) {
+	var sessions []hotspotActiveSession
+	if err := c.request(ctx, http.MethodGet, "/ip/hotspot/active", nil, &sessions); err != nil {
+		return nil, err
+	}
+	return sessions, nil
+}
