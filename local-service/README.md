@@ -1,83 +1,78 @@
-# Serviço local Pix — protótipo experimental
+# ErnestoNet — serviço local de pagamentos e Hotspot
 
-Backend Go para rodar no Container ARMv5 do E50UG. O serviço fica dentro do MikroTik; não usa VPS ou banco externo. O estado JSON e os certificados ficam em diretórios persistentes da NAND, montados no Container. USB é reservado para backup.
+Backend Go para o Container ARMv5 do MikroTik E50UG. Portal, backend, cadastro, estado, credenciais cifradas e certificados ficam no próprio roteador. Não usa VPS nem banco de aplicação externo. A NAND é usada por requisito do projeto e o USB fica reservado a backup.
 
-**Ainda não está homologado em hardware. Não aceitar pagamentos reais.**
+**Status: código em integração e ainda não homologado no E50UG físico. Não ativar cobranças reais antes de concluir os testes de aceitação.**
 
-## Funcionalidades
+## Funcionalidades no código
 
-- Pix fixo de R$ 15,00 (1500 centavos definidos no servidor).
-- QR Code e Pix copia e cola.
-- Consulta server-side ao Mercado Pago.
-- Cadastro e renovação por telefone e senha.
-- Senha do Hotspot cifrada em AES-256-GCM.
-- Credencial Mercado Pago cifrada em estado local; cada pedido guarda a credencial usada para continuar consultando pagamentos antigos.
-- Provisionamento após aprovação e vencimento absoluto de 24 horas.
-- Ledger de créditos por pagamento: chargeback/reembolso detectado remove somente o crédito revertido e recalcula os créditos restantes.
-- Worker de reconciliação e expiração.
-- Limpeza de QR, e-mail e senha transitória depois de provisionar.
-- Painel administrativo local `/admin`, com Basic Auth HTTPS, allowlist de IP e validação de novo Access Token.
+- Plano fixo configurável por `PRICE_CENTS` (padrão R$ 15,00) com 24 horas corridas após aprovação.
+- Cadastro obrigatório com nome completo, telefone, e-mail e senha; cadastro não libera internet.
+- Até três MACs persistentes por conta e até três sessões simultâneas; o MAC e o IP vêm da sessão ativa observada no RouterOS.
+- Painel do cliente com validade, tempo restante e aparelhos; painel administrativo com clientes, pagamentos e sessões atuais.
+- Identificação do dispositivo por nome escolhido pelo cliente ou hostname DHCP real. Se o RouterOS não fornecer nome, o painel informa que não foi identificado; nunca inventa fabricante/modelo.
+- Mercado Pago: cria cobrança Pix, apresenta QR/copia e cola e consulta o pagamento pela API server-side, conferindo referência, valor e moeda.
+- InfinitePay Checkout Integrado: cria link de pagamento, recebe webhook em listener HTTPS isolado e confirma cada aviso no `/payment_check` da InfinitePay antes de provisionar. O retorno do checkout também pode disparar a confirmação.
+- Seleção do provedor ativo pelo painel administrativo. Credenciais ficam cifradas com AES-256-GCM no estado local e cada pedido preserva a credencial usada.
+- Provisionamento no RouterOS somente após confirmação server-side; pagamento pendente, recusado, vencido ou não confirmado não libera usuário Hotspot.
+- Ledger de créditos de 24h, renovação, expiração automática, reconciliação do Mercado Pago e tratamento de estorno conforme capacidade de cada provedor.
+- Janela de acesso temporário de 10 minutos por MAC para o cliente abrir o portal e concluir o pagamento. Não é degustação, plano gratuito nem comprovante de pagamento.
+- Painel administrativo protegido por HTTPS, Basic Auth, allowlist CIDR e rate limit.
+
+## Provedores e limites de confirmação
+
+### Mercado Pago
+A configuração é validada no painel por `/users/me`. O backend consulta o pagamento no servidor e confere ID, referência externa, BRL e valor original. O browser nunca define o status.
+
+### InfinitePay
+Na conta InfinitePay, ative “Habilitar checkout integrado” em Configurações do Checkout. Depois configure a InfiniteTag/handle e a API Key `inchk_...` no painel. O link usa pedido único e validade de 35 minutos. O webhook não possui assinatura; por isso, o backend não confia no JSON recebido e exige confirmação no endpoint oficial `/payment_check`, conferindo `success`, `paid` e `amount` com o pedido local. `paid_amount` pode ser maior por taxas e não substitui a conferência de `amount`.
+
+O Checkout Integrado InfinitePay não oferece sandbox e não permite desligar totalmente cartão: o Pix pode ser habilitado, mas o cartão permanece disponível segundo a documentação do provedor. O primeiro teste precisa ser uma transação real de baixo valor. O webhook usa HTTPS público na porta 8444 e um listener isolado que só expõe a rota de notificação. Se a conexão do roteador estiver sob CGNAT ou sem encaminhamento público, o webhook não chegará; nesse caso, o cliente precisa retornar ao portal após pagar para que o backend confirme a transação. Quando o provedor envia um evento `refunded`, o pedido é sinalizado para revisão administrativa. Eventos `canceled`/`payment_failed` não liberam acesso. A API Checkout não oferece consulta documentada que diferencie com segurança estorno de pagamento pendente; não há reversão automática InfinitePay.
+
+Outros gateways não são intercambiáveis por uma chave genérica: cada um exige um adaptador específico de criação, consulta e reversão. O código atual inclui Mercado Pago e InfinitePay; novos provedores precisam de implementação e testes próprios.
 
 ## Variáveis do Container
 
-Use `config.example.env` como referência. Valores reais são configurados localmente no WinBox, nunca no GitHub.
+Use `config.example.env` como referência. Segredos reais são configurados no WinBox ou no painel; nunca os commite no GitHub.
 
-- `Access Token Mercado Pago`: token privado de teste na primeira inicialização. Depois de salvo cifrado em state.json, o serviço carrega o token do estado local.
 - `DATA_ENCRYPTION_KEY`: Base64 de exatamente 32 bytes aleatórios para AES-256-GCM. Sem essa chave, senhas e tokens cifrados não podem ser recuperados.
 - `PORTAL_ORIGIN`: origem HTTPS exata do portal, sem barra final.
 - `TLS_CERT_FILE` / `TLS_KEY_FILE`: certificado e chave TLS do serviço.
-- `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.
-- `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado, nunca o administrador principal.
-- `ROUTEROS_CA_FILE`: CA que valida o certificado HTTPS do RouterOS.
+- `ROUTEROS_REST_URL`, `ROUTEROS_USERNAME`, `ROUTEROS_PASSWORD`, `ROUTEROS_CA_FILE`: acesso REST HTTPS dedicado ao RouterOS.
 - `HOTSPOT_PROFILE`: perfil Hotspot existente, padrão `plano-24h`.
 - `PRICE_CENTS`: padrão 1500.
 - `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.
-- `LISTEN_ADDR`: padrão `:8443`.
-- `ADMIN_PASSWORD`: senha do painel, mínimo 16 caracteres.
-- `ADMIN_ALLOWED_CIDRS`: um ou mais IPs/CIDRs administrativos separados por vírgula. Nunca usar a rede dos clientes.
+- `LISTEN_ADDR`: API local em `:8443`.
+- `INFINITEPAY_WEBHOOK_URL`: opcional; padrão `PORTAL_ORIGIN:8444/api/v1/webhooks/infinitepay`. Deve ser HTTPS público e encaminhado ao listener isolado.
+- `ADMIN_USERNAME` (padrão `ernestomasterbo`), `ADMIN_PASSWORD`, `ADMIN_ALLOWED_CIDRS`: credenciais e IPs/CIDRs administrativos. Nunca use a rede inteira dos clientes.
 
-## Rotas públicas
+## Rotas
 
 - `GET /healthz`
-- `POST /api/v1/payments` com email, telefone, CPF e senha.
-- `POST /api/v1/payments/recover` recupera cobrança ativa após refresh usando telefone e senha; aplica rate limit por IP e telefone.
-- `GET /api/v1/payments/{id}`
+- `GET /api/v1/config`
+- `POST /api/v1/accounts/register` e `POST /api/v1/accounts/dashboard`
+- `POST /api/v1/payments`, `POST /api/v1/payments/recover`, `GET /api/v1/payments/{id}`
+- `POST /api/v1/payments/infinitepay/confirm` (retorno do checkout)
+- Listener HTTPS isolado `:8444`: `POST /api/v1/webhooks/infinitepay` somente
+- `GET /admin` e APIs protegidas de status, configuração, clientes, sessões e pagamentos.
 
-O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON local. O preço e o estado do pagamento nunca são aceitos do navegador.
+CPF é exigido pelo fluxo Mercado Pago, validado no servidor e não persistido. InfinitePay Checkout usa o nome, telefone e e-mail do cadastro.
 
-## Painel administrativo
+## Build e limites
 
-- `GET /admin`: interface protegida por Basic Auth e allowlist CIDR.
-- `GET /admin/api/status`: valida a credencial ativa e mostra apenas ID/apelido da conta.
-- `POST /admin/api/token`: valida o token novo em `/users/me`, cifra e salva no state.json.
-- O token nunca é retornado ao navegador nem gravado em log.
-- O acesso ao painel depende de IP administrativo dedicado, senha forte e HTTPS confiável.
-
-O E50UG está em RouterOS 7.20.8: use a sintaxe de mounts nomeados do RouterOS 7.20 (propriedade mounts=). Não use mountlists=, que é a sintaxe de versões posteriores.
-
-A reconciliação periódica consulta status do Mercado Pago, usa o timestamp real de aprovação para as 24h e reverte créditos em estornos/chargebacks; erros de consulta não são tratados como pagamento falho.
-
-O CI executa sintaxe JavaScript (incluindo painel embutido), testes Go, go vet, cross-build linux/arm/v5 e exporta um TAR Docker para importação no RouterOS. O artefato temporário fica no GitHub Actions por 30 dias; ele não é um servidor de runtime.
-
-## Build
-
-Construir no computador de desenvolvimento, nunca no MikroTik:
+Build fora do roteador:
 
 ```sh
-docker buildx build --platform linux/arm/v5 -t hotspot-pix-local:dev --load .
+docker buildx build --platform linux/arm/v5 -t ernestonet:dev --load .
 ```
 
-O Dockerfile usa `scratch`, binário estático e CA bundle; não inclui shell ou gerenciador de pacotes.
+A imagem é `scratch`, binário estático e CA bundle; sem shell ou gerenciador de pacotes. O CI verifica sintaxe JS, testes Go, race detector, go vet, cross-build ARMv5 e construção do TAR Docker.
 
-## Limites críticos
+- E50UG/EN7562CT aceita imagens arm32v5.
+- A MikroTik recomenda disco externo para volumes Container e desaconselha NAND interna. A instalação na NAND é uma exceção ao recomendado e deve parar se não houver margem livre segura.
+- O serviço Container usa REST com permissões amplas de escrita; restringir por IP, firewall e certificado.
+- O JSON local usa gravação atômica, mas não é banco transacional multi-arquivo.
+- O webhook InfinitePay depende de conectividade pública de entrada; CGNAT impede esse caminho.
+- Nenhum teste automatizado substitui teste real do E50UG, certificados, operadora, DHCP, Hotspot, pagamento e restauração USB.
 
-- E50UG/EN7562CT aceita somente imagens arm32v5.
-- A MikroTik recomenda disco externo para volumes Container e desaconselha NAND interna. Este projeto mantém root-dir e dados na NAND por requisito, o que exige medir espaço e aceitar risco de desgaste.
-- O serviço roda como root dentro do Container para escrever no volume; rede deve ser isolada e portas expostas reduzidas ao mínimo.
-- REST precisa de `read,write,api,rest-api`; `write` é amplo. Restringir por IP /32, firewall e certificado.
-- JSON local tem gravação temporária, fsync e rename, mas não é banco transacional multi-arquivo.
-- Reconciliação de reembolso/chargeback é periódica, não instantânea; testar estados reais Mercado Pago.
-- O painel e o serviço ainda não foram executados no E50UG físico.
-- Domínio/certificado público confiável, IP administrativo, VETH e regras de NAT ainda dependem da topologia real.
-
-Consulte `docs/INTERNAL-NAND-DEPLOYMENT.md`, `docs/LOCAL-CONTAINER-FEASIBILITY.md` e `docs/LOCAL-SERVICE-SECURITY.md`.
+Consulte `docs/DEPLOYMENT.md`, `docs/ACCEPTANCE-TESTS.md`, `docs/LOCAL-SERVICE-SECURITY.md` e `docs/USB-BACKUP-RESTORE.md`.

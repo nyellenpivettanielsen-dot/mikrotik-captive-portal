@@ -25,13 +25,17 @@ type app struct {
 	store *fileStore
 	origin string
 	profile string
-	adminPassword string
+	adminUsername string
+	adminPasswordHash []byte
+	adminPasswordSalt []byte
 	adminCIDRs []*net.IPNet
 	limiter *rateLimiter
 	pollLimiter *rateLimiter
 	recoverLimiter *rateLimiter
 	recoverPhoneLimiter *rateLimiter
 	adminLimiter *rateLimiter
+	deviceLimiter *rateLimiter
+	webhookLimiter *rateLimiter
 	createMu sync.Mutex
 	billingMu sync.Mutex
 	lastPrune time.Time
@@ -75,36 +79,89 @@ func main() {
 	}
 
 	adminPassword := os.Getenv("ADMIN_PASSWORD")
-	if len(adminPassword) < 16 { log.Fatal("ADMIN_PASSWORD must contain at least 16 characters") }
+	if len(adminPassword) < 11 { log.Fatal("ADMIN_PASSWORD must contain at least 11 characters") }
+	adminPasswordSalt, adminPasswordHash, err := newAdminPasswordHash(adminPassword)
+	if err != nil { log.Fatal("could not initialize admin password protection") }
+	adminPassword = ""
+	_ = os.Unsetenv("ADMIN_PASSWORD")
+	adminUsername := envOr("ADMIN_USERNAME", "ernestomasterbo")
+	if strings.TrimSpace(adminUsername) == "" { log.Fatal("ADMIN_USERNAME cannot be empty") }
 	adminCIDRs, err := parseAdminCIDRs(os.Getenv("ADMIN_ALLOWED_CIDRS"))
 	if err != nil || len(adminCIDRs) == 0 { log.Fatal("ADMIN_ALLOWED_CIDRS must contain one or more trusted management CIDRs") }
 
 	priceCents, err := strconv.ParseInt(envOr("PRICE_CENTS", "1500"), 10, 64)
 	if err != nil || priceCents < 100 { log.Fatal("PRICE_CENTS must be an integer of at least 100") }
 	paymentHTTP := &http.Client{Timeout: 12 * time.Second}
+	infiniteHandle, infiniteKeyCipher := store.getInfinitePayConfig()
+	infiniteKey := ""
+	if infiniteKeyCipher != "" {
+		infiniteKey, err = vault.open(infiniteKeyCipher)
+		if err != nil { log.Fatalf("decrypt stored InfinitePay credential: %v", err) }
+	}
+	webhookURL := envOr("INFINITEPAY_WEBHOOK_URL", strings.TrimRight(portalOrigin, "/") + ":8444/api/v1/webhooks/infinitepay")
+	if !strings.HasPrefix(webhookURL, "https://") { log.Fatal("INFINITEPAY_WEBHOOK_URL must use HTTPS") }
+	payments := &paymentClient{
+		token:token, provider:store.getPaymentProvider(), http:paymentHTTP, priceCents:priceCents,
+		infiniteHandle:infiniteHandle, infiniteAPIKey:infiniteKey,
+		infiniteRedirectURL:portalOrigin + "/login",
+		infiniteWebhookURL:webhookURL,
+	}
 	a := &app{
-		payments: &paymentClient{token: token, http: paymentHTTP, priceCents: priceCents},
+		payments: payments,
 		router: router, vault: vault, store: store,
 		origin: portalOrigin, profile: envOr("HOTSPOT_PROFILE", "plano-24h"),
-		adminPassword: adminPassword, adminCIDRs: adminCIDRs,
+		adminUsername: adminUsername, adminPasswordHash: adminPasswordHash, adminPasswordSalt: adminPasswordSalt, adminCIDRs: adminCIDRs,
 		limiter: newRateLimiter(10, time.Minute),
 		pollLimiter: newRateLimiter(30, time.Minute),
 		recoverLimiter: newRateLimiter(5, time.Minute),
 		recoverPhoneLimiter: newRateLimiter(5, 15*time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
+		deviceLimiter: newRateLimiter(20, time.Minute),
+		webhookLimiter: newRateLimiter(120, time.Minute),
 		providerChecks: make(map[string]time.Time),
 	}
 	go a.runWorker()
 
+	// InfinitePay receives a dedicated public listener that exposes only its
+	// confirmation webhook, never the customer or admin API surface.
+	webhookServer := &http.Server{
+		Addr:":8444", Handler:http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/api/v1/webhooks/infinitepay" || r.Method != http.MethodPost { http.NotFound(w, r); return }
+			a.infinitePayWebhook(w, r)
+		}),
+		ReadHeaderTimeout:5*time.Second, ReadTimeout:10*time.Second,
+		WriteTimeout:15*time.Second, IdleTimeout:30*time.Second,
+		TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12},
+	}
+	go func() {
+		if err := webhookServer.ListenAndServeTLS(certFile, keyFile); err != nil && err != http.ErrServerClosed {
+			log.Printf("InfinitePay webhook listener unavailable: %v", err)
+		}
+	}()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/config", a.publicConfig)
+	mux.HandleFunc("POST /api/v1/accounts/register", a.registerAccount)
+	mux.HandleFunc("POST /api/v1/accounts/dashboard", a.accountDashboard)
+	mux.HandleFunc("POST /api/v1/dashboard/session", a.customerDashboard)
+	mux.HandleFunc("POST /api/v1/devices/register-session", a.registerSessionDevice)
+	mux.HandleFunc("POST /api/v1/devices/list", a.listDevices)
+	mux.HandleFunc("PATCH /api/v1/devices", a.renameDevice)
+	mux.HandleFunc("DELETE /api/v1/devices", a.deleteDevice)
 	mux.HandleFunc("POST /api/v1/payments", a.createPayment)
 	mux.HandleFunc("POST /api/v1/payments/recover", a.recoverPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
+	mux.HandleFunc("POST /api/v1/webhooks/infinitepay", a.infinitePayWebhook)
+	mux.HandleFunc("POST /api/v1/payments/infinitepay/confirm", a.infinitePayReturn)
 	mux.Handle("GET /admin", a.adminOnly(http.HandlerFunc(a.adminPage)))
 	mux.Handle("GET /admin/api/status", a.adminOnly(http.HandlerFunc(a.adminStatus)))
+	mux.Handle("GET /admin/api/overview", a.adminOnly(http.HandlerFunc(a.adminOverview)))
+	mux.Handle("POST /admin/api/accounts/block", a.adminOnly(http.HandlerFunc(a.adminBlockAccount)))
+	mux.Handle("POST /admin/api/accounts/release", a.adminOnly(http.HandlerFunc(a.adminReleaseAccount)))
 	mux.Handle("POST /admin/api/token", a.adminOnly(http.HandlerFunc(a.adminSetToken)))
+	mux.Handle("POST /admin/api/infinitepay", a.adminOnly(http.HandlerFunc(a.adminSetInfinitePay)))
+	mux.Handle("GET /admin/api/payment-config", a.adminOnly(http.HandlerFunc(a.adminPaymentConfig)))
 
 	server := &http.Server{
 		Addr: envOr("LISTEN_ADDR", ":8443"),
@@ -167,7 +224,7 @@ func (a *app) adminOnly(next http.Handler) http.Handler {
 			return
 		}
 		user, password, ok := r.BasicAuth()
-		if !ok || user != "admin" || subtle.ConstantTimeCompare([]byte(password), []byte(a.adminPassword)) != 1 {
+		if !ok || user != a.adminUsername || !verifyAdminPassword(password, a.adminPasswordSalt, a.adminPasswordHash) {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Hotspot Pix Admin", charset="UTF-8"`)
 			http.Error(w, "authentication required", http.StatusUnauthorized)
 			return
@@ -182,7 +239,7 @@ func (a *app) cors(next http.Handler) http.Handler {
 		if origin != "" && origin == a.origin {
 			w.Header().Set("Access-Control-Allow-Origin", a.origin)
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
 		if r.Method == http.MethodOptions {
@@ -203,12 +260,129 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
 }
 
 
+
+type deviceSessionRequest struct {
+	Phone string `json:"phone"`
+	IP string `json:"ip"`
+}
+
+type deviceCredentialsRequest struct {
+	Phone string `json:"phone"`
+	Password string `json:"password"`
+	MAC string `json:"mac"`
+	Name string `json:"name"`
+}
+
+func decodeDeviceCredentials(w http.ResponseWriter, r *http.Request) (deviceCredentialsRequest, bool) {
+	var req deviceCredentialsRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return req, false
+	}
+	req.Phone = normalizePhone(req.Phone)
+	if !validPhone(req.Phone) || len(req.Password) < 8 || len(req.Password) > 72 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"telefone ou senha inválidos"})
+		return req, false
+	}
+	return req, true
+}
+
+func (a *app) authenticatedDeviceAccount(w http.ResponseWriter, r *http.Request) (account, deviceCredentialsRequest, bool) {
+	if !a.deviceLimiter.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "muitas tentativas; aguarde um pouco"})
+		return account{}, deviceCredentialsRequest{}, false
+	}
+	req, ok := decodeDeviceCredentials(w, r)
+	if !ok { return account{}, deviceCredentialsRequest{}, false }
+	acct, exists := a.store.getAccount(req.Phone)
+	if !exists {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"conta não encontrada"})
+		return account{}, deviceCredentialsRequest{}, false
+	}
+	password, err := a.vault.open(acct.PasswordCipher)
+	if err != nil || subtle.ConstantTimeCompare([]byte(password), []byte(req.Password)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"telefone ou senha não conferem"})
+		return account{}, deviceCredentialsRequest{}, false
+	}
+	return acct, req, true
+}
+
+// registerSessionDevice is called after a successful Hotspot login. The client
+// sends only its account name; MAC and IP are verified against RouterOS Active.
+func (a *app) registerSessionDevice(w http.ResponseWriter, r *http.Request) {
+	if !a.deviceLimiter.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas tentativas; aguarde um pouco"})
+		return
+	}
+	var req deviceSessionRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return
+	}
+	req.Phone = normalizePhone(req.Phone)
+	if !validPhone(req.Phone) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"usuário inválido"})
+		return
+	}
+	ip := strings.TrimSpace(req.IP)
+	if net.ParseIP(ip) == nil { ip = clientIP(r) }
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	device, err := a.router.findHotspotDevice(ctx, req.Phone, ip)
+	if err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error":"não foi possível verificar a sessão no MikroTik; tente conectar novamente"})
+		return
+	}
+	acct, exists := a.store.getAccount(req.Phone)
+	if !exists || acct.Disabled || !acct.ExpiresAt.After(time.Now().UTC()) {
+		_ = a.router.disconnectHotspotSession(ctx, req.Phone, ip)
+		writeJSON(w, http.StatusForbidden, map[string]string{"error":"plano não ativo; acesso desconectado"})
+		return
+	}
+	updated, err := a.store.upsertDevice(req.Phone, device.MAC, device.HostName, time.Now().UTC())
+	if err != nil {
+		if strings.Contains(err.Error(), "limite de 3 dispositivos") {
+			_ = a.router.disconnectHotspotSession(ctx, req.Phone, ip)
+			writeJSON(w, http.StatusConflict, map[string]string{"error":"sua conta já possui três aparelhos cadastrados. Remova um aparelho antigo para liberar este."})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível registrar o aparelho"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"registered":true,"device":device,"used":len(updated.Devices),"limit":3})
+}
+
+func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
+	acct, _, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":acct.Devices,"used":len(acct.Devices),"limit":3})
+}
+
+func (a *app) renameDevice(w http.ResponseWriter, r *http.Request) {
+	acct, req, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	updated, err := a.store.renameDevice(acct.Phone, req.MAC, req.Name, time.Now().UTC())
+	if err != nil { writeJSON(w, http.StatusBadRequest, map[string]string{"error":err.Error()}); return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":updated.Devices,"used":len(updated.Devices),"limit":3})
+}
+
+func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
+	acct, req, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	updated, err := a.store.deleteDevice(acct.Phone, req.MAC)
+	if err != nil { writeJSON(w, http.StatusNotFound, map[string]string{"error":"dispositivo não encontrado"}); return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":updated.Devices,"used":len(updated.Devices),"limit":3})
+}
+
 type recoverPaymentRequest struct {
 	Phone string `json:"phone"`
 	Password string `json:"password"`
 }
 
 type createPaymentRequest struct {
+	Name string `json:"name,omitempty"`
 	Email string `json:"email"`
 	Phone string `json:"phone"`
 	CPF string `json:"cpf"`
@@ -218,7 +392,8 @@ type createPaymentRequest struct {
 
 func (a *app) publicConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"pix_enabled": a.payments.currentToken() != "",
+		"pix_enabled": a.paymentGatewayConfigured(),
+		"payment_provider":a.payments.currentProvider(),
 		"price_cents": a.payments.priceCents,
 	})
 }
@@ -241,8 +416,10 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 	req.Email = strings.TrimSpace(req.Email)
 	req.Phone = normalizePhone(req.Phone)
 	req.CPF = normalizePhone(req.CPF)
-	if !validEmail(req.Email) || !validPhone(req.Phone) || !validCPF(req.CPF) || len(req.Password) < 8 || len(req.Password) > 72 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"valid email, CPF, Brazilian phone and password (8–72 characters) are required"})
+	provider := a.payments.currentProvider()
+	cpfRequired := provider == "mercadopago"
+	if !validPhone(req.Phone) || (cpfRequired && !validCPF(req.CPF)) || len(req.Password) < 8 || len(req.Password) > 72 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"Brazilian phone and password (8–72 characters) are required; a valid CPF is required for Mercado Pago"})
 		return
 	}
 
@@ -253,54 +430,76 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account, exists := a.store.getAccount(req.Phone)
-	if exists {
-		oldPassword, err := a.vault.open(account.PasswordCipher)
-		if err != nil || subtle.ConstantTimeCompare([]byte(oldPassword), []byte(req.Password)) != 1 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"phone or password is incorrect"})
-			return
-		}
-	} else {
-		id, err := a.router.findUser(r.Context(), req.Phone)
-		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Hotspot service temporarily unavailable"})
-			return
-		}
-		if id != "" {
-			writeJSON(w, http.StatusConflict, map[string]string{"error":"this phone is already registered; contact the administrator to migrate the account"})
-			return
-		}
+	if !exists {
+		writeJSON(w, http.StatusConflict, map[string]string{"error":"crie seu cadastro com nome, telefone, e-mail e senha antes de comprar um plano"})
+		return
+	}
+	oldPassword, err := a.vault.open(account.PasswordCipher)
+	if err != nil || subtle.ConstantTimeCompare([]byte(oldPassword), []byte(req.Password)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"phone or password is incorrect"})
+		return
+	}
+	req.Name = account.Name
+	req.Email = strings.TrimSpace(account.Email)
+	if !validEmail(req.Email) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error":"o cadastro precisa ter um e-mail válido; atualize os dados com o administrador"})
+		return
 	}
 
 	publicID, err := randomID()
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not create payment"}); return }
 	passwordCipher, err := a.vault.seal(req.Password)
 	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure account data"}); return }
-	token := a.payments.currentToken()
-	if token == "" {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago ainda não foi configurado pelo administrador"})
+	provider = a.payments.currentProvider()
+	if provider == "mercadopago" && !validCPF(req.CPF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"CPF válido é obrigatório para pagamento pelo Mercado Pago"})
 		return
 	}
-	tokenCipher, err := a.vault.seal(token)
-	if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
-	mpAccountID := a.store.getMPAccountID()
-	if mpAccountID == 0 {
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		accountInfo, validationErr := a.payments.validateToken(ctx, token)
-		cancel()
-		if validationErr != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago credential could not be validated"})
+	token := ""
+	tokenCipher := ""
+	providerCredentialCipher := ""
+	providerHandle := ""
+	mpAccountID := int64(0)
+	if provider == "mercadopago" {
+		token = a.payments.currentToken()
+		if token == "" {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago ainda não foi configurado pelo administrador"})
 			return
 		}
-		mpAccountID = accountInfo.ID
-		if err := a.store.setMPAccountID(mpAccountID); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not save Mercado Pago account identity"})
+		tokenCipher, err = a.vault.seal(token)
+		if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not secure payment credential"}); return }
+		mpAccountID = a.store.getMPAccountID()
+		if mpAccountID == 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			accountInfo, validationErr := a.payments.validateToken(ctx, token)
+			cancel()
+			if validationErr != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"Mercado Pago credential could not be validated"})
+				return
+			}
+			mpAccountID = accountInfo.ID
+			if err := a.store.setMPAccountID(mpAccountID); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"could not save Mercado Pago account identity"})
+				return
+			}
+		}
+	} else if provider == "infinitepay" {
+		providerHandle, token = a.payments.infinitePayConfig()
+		if providerHandle == "" || token == "" {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"InfinitePay ainda não foi configurada pelo administrador"})
 			return
 		}
+		providerCredentialCipher, err = a.vault.seal(token)
+		if err != nil { writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível proteger a credencial InfinitePay"}); return }
+	} else {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error":"provedor de pagamento não suportado"})
+		return
 	}
 	now := time.Now().UTC()
 	intent := order{
-		PublicID:publicID, Phone:req.Phone, Email:req.Email,
+		PublicID:publicID, Name:req.Name, Phone:req.Phone, Email:req.Email,
 		PasswordCipher:passwordCipher, MPTokenCipher:tokenCipher, MPAccountID:mpAccountID,
+		Provider:provider, ProviderCredentialCipher:providerCredentialCipher, ProviderHandle:providerHandle,
 		Status:"creating", AmountCents:a.payments.priceCents,
 		CreatedAt:now, UpdatedAt:now,
 	}
@@ -314,9 +513,13 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
 		return
 	}
+	created.Name = req.Name
 	created.PasswordCipher = passwordCipher
 	created.MPTokenCipher = tokenCipher
 	created.MPAccountID = mpAccountID
+	created.Provider = provider
+	created.ProviderCredentialCipher = providerCredentialCipher
+	created.ProviderHandle = providerHandle
 	if err := a.store.put(created); err != nil {
 		log.Printf("payment persistence failed for reference %s", publicID)
 		writeJSON(w, http.StatusAccepted, publicPayment(intent))
@@ -326,17 +529,50 @@ func (a *app) createPayment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) tokenForOrder(o order) (string, error) {
+	if o.Provider == "infinitepay" {
+		if o.ProviderCredentialCipher != "" { return a.vault.open(o.ProviderCredentialCipher) }
+		_, cipher := a.store.getInfinitePayConfig()
+		if cipher == "" { return "", errors.New("InfinitePay credential unavailable") }
+		return a.vault.open(cipher)
+	}
 	if o.MPTokenCipher == "" { return a.payments.currentToken(), nil }
 	return a.vault.open(o.MPTokenCipher)
 }
 
+func (a *app) paymentGatewayConfigured() bool {
+	switch a.payments.currentProvider() {
+	case "mercadopago": return a.payments.currentToken() != ""
+	case "infinitepay":
+		handle, key := a.payments.infinitePayConfig()
+		return handle != "" && key != ""
+	default: return false
+	}
+}
+
+func (a *app) providerStatus(ctx context.Context, o order) (string, time.Time, error) {
+	if o.Provider == "infinitepay" {
+		if o.ProviderSlug == "" || o.TransactionNSU == "" { return "pending", time.Time{}, nil }
+		handle, key, err := a.infinitePayCredentialsForOrder(o)
+		if err != nil { return "", time.Time{}, err }
+		paid, err := a.payments.checkInfinitePay(ctx, handle, key, o.PublicID, o.TransactionNSU, o.ProviderSlug, o.AmountCents)
+		if err != nil { return "", time.Time{}, err }
+		if paid { return "approved", time.Now().UTC(), nil }
+		return "pending", time.Time{}, nil
+	}
+	token, err := a.tokenForOrder(o)
+	if err != nil { return "", time.Time{}, err }
+	return a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
+}
+
 func (a *app) recoverCreating(ctx context.Context, o order) (order, error) {
 	if o.Status != "creating" || o.ProviderID != "" { return o, nil }
+	if o.Provider == "infinitepay" { return o, nil }
 	token, err := a.tokenForOrder(o)
 	if err != nil { return o, err }
 	found, ok, err := a.payments.findByExternalReference(ctx, o.PublicID, token)
 	if err != nil || !ok { return o, err }
 	found.Phone = o.Phone
+	found.Name = o.Name
 	found.CreatedAt = o.CreatedAt
 	found.Email = o.Email
 	found.PasswordCipher = o.PasswordCipher
@@ -406,14 +642,11 @@ func (a *app) recoverPayment(w http.ResponseWriter, r *http.Request) {
 		o, _ = a.store.get(o.PublicID)
 	}
 	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) && o.ProviderID != "" {
-		token, tokenErr := a.tokenForOrder(o)
-		if tokenErr == nil {
-			status, approvedAt, statusErr := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
-			if statusErr == nil {
-				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
-				_ = a.applyProviderStatus(ctx, o, status, approvedAt)
-			}
-		}
+		status, approvedAt, statusErr := a.providerStatus(ctx, o)
+		if statusErr == nil {
+			if status == "pending" && o.Provider == "mercadopago" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+			_ = a.applyProviderStatus(ctx, o, status, approvedAt)
+		} else { a.markProviderChecked(o.PublicID, time.Now().UTC()) }
 		o, _ = a.store.get(o.PublicID)
 	}
 	if o.Status == "creation_failed" || o.Status == "expired" || o.Status == "rejected" || o.Status == "refunded" {
@@ -450,18 +683,13 @@ func (a *app) getPayment(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) {
-		token, tokenErr := a.tokenForOrder(o)
-		if tokenErr == nil && o.ProviderID != "" {
-			status, approvedAt, statusErr := a.payments.status(r.Context(), o.ProviderID, token, o.PublicID, o.AmountCents)
-			if statusErr == nil {
-				if status == "pending" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
-				_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
-				o, _ = a.store.get(o.PublicID)
-			} else {
-				a.markProviderChecked(o.PublicID, time.Now().UTC())
-			}
-		}
+	if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, time.Now().UTC()) && o.ProviderID != "" {
+		status, approvedAt, statusErr := a.providerStatus(r.Context(), o)
+		if statusErr == nil {
+			if status == "pending" && o.Provider == "mercadopago" && time.Since(o.CreatedAt) > 40*time.Minute { status = "expired" }
+			_ = a.applyProviderStatus(r.Context(), o, status, approvedAt)
+			o, _ = a.store.get(o.PublicID)
+		} else { a.markProviderChecked(o.PublicID, time.Now().UTC()) }
 	}
 	if o.Status == "approved" && !o.Provisioned {
 		if err := a.provisionOrder(r.Context(), o); err != nil { log.Printf("Hotspot provisioning retry pending for payment %s", o.PublicID) }
@@ -518,6 +746,7 @@ func (a *app) provisionOrder(ctx context.Context, o order) error {
 	} else {
 		acct = account{Phone:current.Phone, PasswordCipher:current.PasswordCipher}
 	}
+	if acct.Email == "" { acct.Email = current.Email }
 	if !hasGrant(acct.Grants, current.PublicID) {
 		acct.Grants = append(acct.Grants, paymentGrant{PaymentID:current.PublicID, ApprovedAt:current.ApprovedAt})
 	}
@@ -609,18 +838,11 @@ func (a *app) reconcile(ctx context.Context) {
 			}
 		}
 		if (o.Status == "pending" || o.Status == "approved") && a.providerCheckDue(o, now) && o.ProviderID != "" {
-			token, err := a.tokenForOrder(o)
-			if err == nil {
-				status, approvedAt, err := a.payments.status(ctx, o.ProviderID, token, o.PublicID, o.AmountCents)
-				if err == nil {
-					if status == "pending" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
-					_ = a.applyProviderStatus(ctx, o, status, approvedAt)
-					o.Status = status
-					o.LastProviderCheckAt = now
-				} else {
-					a.markProviderChecked(o.PublicID, now)
-				}
-			}
+			status, approvedAt, statusErr := a.providerStatus(ctx, o)
+			if statusErr == nil {
+				if status == "pending" && o.Provider == "mercadopago" && o.Status == "pending" && now.Sub(o.CreatedAt) > 40*time.Minute { status = "expired" }
+				_ = a.applyProviderStatus(ctx, o, status, approvedAt)
+			} else { a.markProviderChecked(o.PublicID, now) }
 		}
 		latest, err := a.store.get(o.PublicID)
 		if err != nil { continue }

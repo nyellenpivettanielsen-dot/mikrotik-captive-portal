@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"net"
 	"os"
 	"regexp"
 	"strings"
@@ -105,6 +106,60 @@ func (c *routerOSClient) upsertUser(ctx context.Context, username, password, pro
 	return id,nil
 }
 
+
+type observedHotspotDevice struct {
+	MAC string `json:"mac-address"`
+	Address string `json:"address"`
+	User string `json:"user"`
+	HostName string `json:"host-name"`
+	ActiveID string `json:".id"`
+}
+
+func (c *routerOSClient) findHotspotDevice(ctx context.Context, username, ip string) (observedHotspotDevice, error) {
+	clientIP := net.ParseIP(strings.TrimSpace(ip))
+	if clientIP == nil { return observedHotspotDevice{}, fmt.Errorf("IP do cliente inválido") }
+	var sessions []observedHotspotDevice
+	if err := c.request(ctx, http.MethodGet, "/ip/hotspot/active?user="+url.QueryEscape(username), nil, &sessions); err != nil { return observedHotspotDevice{}, err }
+	var matched *observedHotspotDevice
+	for i := range sessions {
+		address := net.ParseIP(strings.TrimSpace(sessions[i].Address))
+		if address != nil && address.Equal(clientIP) && sessions[i].User == username && sessions[i].MAC != "" {
+			if matched != nil { return observedHotspotDevice{}, fmt.Errorf("mais de uma sessão Hotspot corresponde ao IP") }
+			copy := sessions[i]
+			matched = &copy
+		}
+	}
+	if matched == nil { return observedHotspotDevice{}, fmt.Errorf("sessão ativa do usuário não encontrada para este IP") }
+	matched.MAC = normalizeMAC(matched.MAC)
+	if matched.MAC == "" || !routerIDPattern.MatchString(matched.ActiveID) { return observedHotspotDevice{}, fmt.Errorf("sessão Hotspot sem MAC ou identificador válido") }
+	// Hostname is best-effort metadata; the MAC and active session are authoritative.
+	var leases []map[string]string
+	if err := c.request(ctx, http.MethodGet, "/ip/dhcp-server/lease?address="+url.QueryEscape(clientIP.String()), nil, &leases); err == nil {
+		for _, lease := range leases {
+			if lease["address"] == clientIP.String() && strings.TrimSpace(lease["host-name"]) != "" {
+				matched.HostName = strings.TrimSpace(lease["host-name"])
+				break
+			}
+		}
+	}
+	return *matched, nil
+}
+
+func (c *routerOSClient) disconnectHotspotSession(ctx context.Context, username, ip string) error {
+	clientIP := net.ParseIP(strings.TrimSpace(ip))
+	if clientIP == nil { return fmt.Errorf("IP do cliente inválido") }
+	var sessions []map[string]string
+	if err := c.request(ctx, http.MethodGet, "/ip/hotspot/active?user="+url.QueryEscape(username), nil, &sessions); err != nil { return err }
+	for _, session := range sessions {
+		address := net.ParseIP(strings.TrimSpace(session["address"]))
+		if address == nil || !address.Equal(clientIP) || session["user"] != username { continue }
+		id := session[".id"]
+		if !routerIDPattern.MatchString(id) { return fmt.Errorf("identificador de sessão inválido") }
+		return c.request(ctx, http.MethodDelete, "/ip/hotspot/active/"+id, nil, nil)
+	}
+	return nil
+}
+
 func (c *routerOSClient) disableAndDisconnect(ctx context.Context, username, id string) error {
 	if id != "" {
 		if !routerIDPattern.MatchString(id) { return fmt.Errorf("invalid RouterOS user identifier") }
@@ -118,4 +173,47 @@ func (c *routerOSClient) disableAndDisconnect(ctx context.Context, username, id 
 		if err := c.request(ctx,http.MethodDelete,"/ip/hotspot/active/"+activeID,nil,nil); err != nil { return err }
 	}
 	return nil
+}
+
+type hotspotActiveSession struct {
+	ID string `json:".id"`
+	User string `json:"user"`
+	Address string `json:"address"`
+	MAC string `json:"mac-address"`
+	Uptime string `json:"uptime"`
+	LoginBy string `json:"login-by"`
+	HostName string `json:"host-name,omitempty"`
+}
+
+func (c *routerOSClient) listActiveSessions(ctx context.Context) ([]hotspotActiveSession, error) {
+	var sessions []hotspotActiveSession
+	if err := c.request(ctx, http.MethodGet, "/ip/hotspot/active", nil, &sessions); err != nil {
+		return nil, err
+	}
+	return sessions, nil
+}
+
+
+// enrichActiveSessions attaches the DHCP hostname when RouterOS has one.
+// Hostnames are untrusted, optional client-supplied metadata; an empty value
+// must remain empty rather than being replaced with a guessed device model.
+func (c *routerOSClient) enrichActiveSessions(ctx context.Context, sessions []hotspotActiveSession) []hotspotActiveSession {
+	var leases []map[string]string
+	if err := c.request(ctx, http.MethodGet, "/ip/dhcp-server/lease", nil, &leases); err != nil {
+		return sessions
+	}
+	hostByIP := make(map[string]string, len(leases))
+	for _, lease := range leases {
+		ip := strings.TrimSpace(lease["address"])
+		host := strings.TrimSpace(lease["host-name"])
+		if net.ParseIP(ip) != nil && host != "" {
+			hostByIP[ip] = host
+		}
+	}
+	for i := range sessions {
+		if host := hostByIP[strings.TrimSpace(sessions[i].Address)]; host != "" {
+			sessions[i].HostName = host
+		}
+	}
+	return sessions
 }

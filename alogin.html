@@ -1,34 +1,87 @@
 <!doctype html>
-<html lang="en">
-
+<html lang="pt-BR">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="refresh" content="2; url=$(link-redirect)">
-    <meta http-equiv="pragma" content="no-cache">
-    <meta http-equiv="expires" content="-1">
-    <title>Internet hotspot - Redirect</title>
-    <link rel="stylesheet" href="css/style.css">
-    <script>
-        function startClock() {
-            $(if popup == 'true')
-            open('$(link-status)', 'hotspot_status', 'toolbar=0,location=0,directories=0,status=0,menubars=0,resizable=1,width=290,height=200');
-        $(endif)
-        location.href = unescape('$(link-redirect-esc)');
-        }
-
-    </script> 
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="-1">
+<title>ErnestoNet — Conectando</title>
+<link rel="stylesheet" href="css/style.css">
+<script>
+(function(){
+ "use strict";
+ var redirected=false;
+ function showMessage(message){
+  var node=document.getElementById('device-message');
+  if(node)node.textContent=message;
+ }
+ function go(){
+  if(redirected)return;
+  redirected=true;
+  location.href='https://$(hostname)/status.html?phone=$(username-esc)&ip=$(ip)';
+ }
+ function failClosed(message){
+  if(redirected)return;
+  redirected=true;
+  showMessage(message);
+  // A login session exists only briefly until it is explicitly logged out.
+  window.setTimeout(function(){
+   location.href=unescape('$(link-logout)');
+  },1500);
+ }
+ function registerAndGo(){
+  var username='$(username-esc)';
+  // RouterOS trial users are temporary T-MAC identities and must not enter the paid account registry.
+  if(/^T-/i.test(username)){
+   redirected=true;
+   location.href='https://$(hostname)/trial.html';
+   return;
+  }
+  // ErnestoNet paid accounts use phone digits.
+  if(!/^\d{10,13}$/.test(username)){
+   failClosed('Conta inválida. É necessário comprar um plano para acessar a internet.');
+   return;
+  }
+  if(!window.fetch){
+   failClosed('Este navegador não permite verificar seu aparelho. Tente novamente com outro navegador.');
+   return;
+  }
+  var endpoint='https://$(hostname):8443/api/v1/devices/register-session';
+  var timeout=window.setTimeout(function(){
+   failClosed('Não foi possível confirmar o cadastro do aparelho. O acesso foi cancelado.');
+  },10000);
+  window.fetch(endpoint,{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({phone:username,ip:'$(ip)'}),
+   keepalive:true
+  }).then(function(response){
+   return response.json().catch(function(){return {};}).then(function(body){
+    if(redirected)return;
+    window.clearTimeout(timeout);
+    if(!response.ok){
+     failClosed(body.error||'Não foi possível registrar este aparelho. O acesso foi cancelado.');
+     return;
+    }
+    go();
+   });
+  }).catch(function(){
+   if(redirected)return;
+   window.clearTimeout(timeout);
+   failClosed('Não foi possível comunicar com o MikroTik para verificar este aparelho. O acesso foi cancelado.');
+  });
+ }
+ window.addEventListener('load',registerAndGo);
+})();
+</script>
 </head>
-
-<body onLoad="startClock()">
-    <div class="ie-fixMinHeight">
-        <div class="main">
-            <div class="wrap">
-                <h1>You are logged in</h1>
-                <p class="info">If nothing happens, click <a href="$(link-redirect)">here</a></p>
-            </div>
-        </div>
-    </div>
+<body>
+<div class="ie-fixMinHeight"><main class="main"><div class="wrap">
+<h1>ErnestoNet</h1>
+<p class="info">Verificando o pagamento e registrando seu aparelho…</p>
+<p id="device-message" class="info" aria-live="polite"></p>
+<p><a href="$(link-logout)">Sair</a></p>
+</div></main></div>
+<noscript>Ative o JavaScript para validar seu acesso. <a href="$(link-logout)">Sair</a>.</noscript>
 </body>
-
 </html>

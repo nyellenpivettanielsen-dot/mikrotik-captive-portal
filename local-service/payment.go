@@ -23,12 +23,23 @@ func (p *paymentClient) baseURLValue() string {
 	return mpBaseURL
 }
 
+func (p *paymentClient) infiniteBaseURLValue() string {
+	if p.infiniteBaseURL != "" { return strings.TrimRight(p.infiniteBaseURL, "/") }
+	return infinitePayCheckoutBase
+}
+
 type paymentClient struct {
 	mu sync.RWMutex
 	token string
 	baseURL string
+	infiniteBaseURL string
 	http *http.Client
 	priceCents int64
+	provider string
+	infiniteHandle string
+	infiniteAPIKey string
+	infiniteRedirectURL string
+	infiniteWebhookURL string
 }
 
 type mpCreateResponse struct {
@@ -82,12 +93,19 @@ type mpAccountResponse struct {
 
 type order struct {
 	PublicID string `json:"public_id"`
+	Name string `json:"name,omitempty"`
 	ProviderID string `json:"provider_id"`
 	Phone string `json:"phone"`
 	Email string `json:"email,omitempty"`
 	PasswordCipher string `json:"password_cipher,omitempty"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
 	MPAccountID int64 `json:"mp_account_id,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	ProviderCredentialCipher string `json:"provider_credential_cipher,omitempty"`
+	ProviderHandle string `json:"provider_handle,omitempty"`
+	ProviderSlug string `json:"provider_slug,omitempty"`
+	TransactionNSU string `json:"transaction_nsu,omitempty"`
+	ProviderReviewRequired bool `json:"provider_review_required,omitempty"`
 	Status string `json:"status"`
 	AmountCents int64 `json:"amount_cents"`
 	QRCode string `json:"qr_code,omitempty"`
@@ -131,7 +149,34 @@ func (p *paymentClient) currentToken() string {
 	return p.token
 }
 
+func (p *paymentClient) currentProvider() string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if p.provider == "" { return "mercadopago" }
+	return p.provider
+}
+
+func (p *paymentClient) setProvider(provider string) {
+	p.mu.Lock()
+	p.provider = provider
+	p.mu.Unlock()
+}
+
+func (p *paymentClient) setInfinitePayConfig(handle, apiKey string) {
+	p.mu.Lock()
+	p.infiniteHandle = strings.TrimSpace(handle)
+	p.infiniteAPIKey = strings.TrimSpace(apiKey)
+	p.mu.Unlock()
+}
+
+func (p *paymentClient) infinitePayConfig() (string, string) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.infiniteHandle, p.infiniteAPIKey
+}
+
 func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, publicID, token string) (order, error) {
+	if p.currentProvider() == "infinitepay" { return p.createInfinitePay(ctx, req, publicID) }
 	if token == "" { return order{}, fmt.Errorf("Mercado Pago token is not configured") }
 	if p.priceCents < 100 { return order{}, fmt.Errorf("invalid PRICE_CENTS") }
 	body := createPaymentBody{
@@ -167,8 +212,8 @@ func (p *paymentClient) create(ctx context.Context, req createPaymentRequest, pu
 	now := time.Now().UTC()
 	status := normalizeStatus(result.Status)
 	o := order{
-		PublicID: publicID, ProviderID: strconv.FormatInt(result.ID, 10),
-		Email: req.Email, Phone: req.Phone, Status: status,
+		PublicID: publicID, ProviderID: strconv.FormatInt(result.ID, 10), Provider:"mercadopago",
+		Name:req.Name, Email: req.Email, Phone: req.Phone, Status: status,
 		AmountCents: p.priceCents,
 		QRCode: result.PointOfInteraction.TransactionData.QRCode,
 		QRCodeBase64: result.PointOfInteraction.TransactionData.QRCodeBase64,
@@ -283,6 +328,7 @@ func randomID() (string, error) {
 
 type publicPaymentResponse struct {
 	ID string `json:"id"`
+	Provider string `json:"provider,omitempty"`
 	Status string `json:"status"`
 	AmountCents int64 `json:"amount_cents"`
 	QRCode string `json:"qr_code"`
@@ -297,7 +343,7 @@ func publicPayment(o order) publicPaymentResponse {
 	var expiry *time.Time
 	if !o.AccessExpiresAt.IsZero() { expiry = &o.AccessExpiresAt }
 	return publicPaymentResponse{
-		ID:o.PublicID, Status:o.Status, AmountCents:o.AmountCents,
+		ID:o.PublicID, Provider:o.Provider, Status:o.Status, AmountCents:o.AmountCents,
 		QRCode:o.QRCode, QRCodeBase64:o.QRCodeBase64, TicketURL:o.TicketURL,
 		Provisioned:o.Provisioned, AccessExpiresAt:expiry, CreatedAt:o.CreatedAt,
 	}

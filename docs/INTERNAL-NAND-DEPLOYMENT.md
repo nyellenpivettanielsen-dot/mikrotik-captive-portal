@@ -2,7 +2,7 @@
 
 ## Decisão de arquitetura
 
-Portal, serviço Go, base de clientes, credenciais cifradas, certificados e Container ficarão no próprio E50UG. USB será usado exclusivamente para backup. Não haverá VPS, backend de aplicação ou banco externo. O Mercado Pago continua sendo o provedor financeiro externo, acessado pela API HTTPS.
+Portal, serviço Go, base de clientes, credenciais cifradas, certificados e Container ficarão no próprio E50UG. USB será usado exclusivamente para backup. Não haverá VPS, backend de aplicação ou banco externo. Mercado Pago e InfinitePay são provedores financeiros externos, acessados por HTTPS; não há VPS nem banco de aplicação externo.
 
 ## Aviso físico obrigatório
 
@@ -57,7 +57,7 @@ O certificado público exportado inclui chave privada sem senha para que o Go co
 - Plataforma linux/arm/v5.
 - Imagem Docker scratch, sem shell nem gerenciador de pacotes.
 - Serviço Go compilado estaticamente; painel administrativo embutido.
-- CA bundle para validar TLS do Mercado Pago.
+- CA bundle para validar TLS de Mercado Pago e InfinitePay.
 - Importar TAR via WinBox e /container/add file=...; não compilar no roteador.
 - Root-dir é extraído na NAND, contra a recomendação da MikroTik.
 
@@ -77,7 +77,7 @@ O Container precisa:
 
 Use local-service/config.example.env. Valores reais são inseridos no WinBox, nunca no GitHub ou em conversa.
 
-- Não usar Access Token Mercado Pago no envlist; configurar o primeiro token pelo painel HTTPS /admin.
+- Não usar Access Token Mercado Pago ou API Key InfinitePay no envlist; configurar o provedor pelo painel HTTPS /admin.
 - DATA_ENCRYPTION_KEY: 32 bytes Base64 para AES-256-GCM. Backup protegido obrigatório.
 - PORTAL_ORIGIN: https:// seguido do dns-name exibido em /ip cloud print.
 - TLS_CERT_FILE=/certs/api.crt e TLS_KEY_FILE=/certs/api.key.
@@ -102,8 +102,8 @@ Antes da criação do Container, execute routeros/16-create-local-directories-te
 10. Executar script 08 para VETH/NAT, depois scripts 09 e 10 para REST interno e usuário dedicado.
 11. Exportar certificado público com script 14; copiar router-ca.crt para certs; configurar scheduler pelo script 15.
 12. Importar imagem TAR ARMv5, criar mounts/envs e iniciar Container.
-13. Configurar PORTAL_ORIGIN com o dns-name do IP Cloud e validar /healthz, API, CORS e Mercado Pago de teste.
-14. Copiar portal para a pasta Hotspot, configurar html-directory e testar login, Trial, Pix e três sessões por notebook ligado por cabo.
+13. Configurar PORTAL_ORIGIN com o dns-name do IP Cloud e validar /healthz, API, CORS e Mercado Pago sandbox; configurar InfinitePay apenas se desejado e testar com transação real de baixo valor (não há sandbox).
+14. Copiar portal para a pasta Hotspot, configurar html-directory e testar login, janela temporária de pagamento de 10 minutos, identificação real do dispositivo, Pix/Checkout e três sessões por notebook ligado por cabo.
 15. Somente depois conectar o roteador Wi-Fi em modo AP/Bridge.
 
 Procedimento de restauração detalhado em `docs/USB-BACKUP-RESTORE.md`.
@@ -131,3 +131,8 @@ O script routeros/06-usb-backup-template.rsc é manual e exige ajustar o nome re
 - homologação de Pix/chargeback, reboot, NTP e perda de energia.
 
 Não declarar produção pronta nem aceitar pagamentos reais antes de todos os testes.
+
+
+## InfinitePay webhook
+
+O serviço inicia um listener HTTPS separado na porta 8444 que expõe somente a rota do webhook. O template RouterOS 08 encaminha WAN TCP/8444 para o Container. A URL padrão é PORTAL_ORIGIN com porta 8444 e caminho /api/v1/webhooks/infinitepay. Sem IP público alcançável (por exemplo, CGNAT), o webhook não chega e a confirmação depende do retorno do comprador ao portal. O backend sempre valida via /payment_check; o aviso recebido não libera acesso sozinho. A InfinitePay não oferece sandbox para o Checkout Integrado.

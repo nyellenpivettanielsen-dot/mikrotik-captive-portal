@@ -1,63 +1,52 @@
-# Viabilidade — E50UG / RouterOS v7 / serviço local
+# ErnestoNet — viabilidade técnica e limites atuais
 
-## Decisão
-O proprietário escolheu tentar um serviço local no E50UG, sem VPS e sem assumir uso de USB. O portal continua hospedado no Hotspot; uma aplicação Go em Container executa o fluxo de pagamento e conversa com o RouterOS por REST HTTPS.
+## Plataforma
 
-## O que RouterOS faz nativamente
-- Servir HTML/CSS/JS do Hotspot.
-- Criar perfis e usuários Hotspot.
-- Limitar sessões simultâneas com `shared-users=3`.
-- Conceder Trial com `trial-uptime-limit=10m` e `trial-uptime-reset=1d`.
-- Executar tarefas agendadas e scripts.
-- Fazer chamadas HTTPS de saída com `/tool fetch`.
-- Expor REST API pelo `www-ssl`, com autenticação Basic e certificado confiável.
+- MikroTik E50UG / hEX Refresh, RouterOS 7.20.8 Long-term conforme diagnóstico.
+- CPU EN7562CT; Container linux/arm/v5.
+- Portal, backend Go, estado e certificados dentro do MikroTik; sem VPS ou banco de aplicação externo.
+- NAND interna para runtime e dados por requisito do projeto; USB somente backup. A MikroTik recomenda armazenamento externo para Container e desaconselha NAND interna. Medir espaço real após instalar pacote e extrair imagem; interromper se a margem for insegura.
 
-## Serviço local ARMv5
-O E50UG usa CPU EN7562CT, 512 MB RAM e 128 MB NAND. A documentação MikroTik informa que este processador aceita somente imagens arm32v5 no Container. O protótipo Go usa biblioteca padrão e build estático `GOARCH=arm GOARM=5 CGO_ENABLED=0`.
+## Produto
 
-A MikroTik recomenda armazenamento externo e desaconselha volumes de container na NAND interna. Como este projeto não assume USB, a opção A só pode avançar se o preflight confirmar espaço suficiente com margem, pacote container compatível, tamanho da imagem e plano de recuperação. Não habilitar `container=yes` nem alterar `device-mode` antes disso.
+- Plano padrão R$ 15,00 por 24 horas corridas.
+- Cadastro por nome, telefone, e-mail e senha; cadastro não libera acesso.
+- Até três MACs persistentes por conta e até três sessões simultâneas.
+- Sem limite de banda/franquia imposto pelo projeto.
+- Janela temporária de 10 minutos por MAC para acessar o portal e concluir pagamento. Não é degustação nem plano gratuito.
+- Painel do cliente com vencimento, tempo restante e dispositivos.
+- Painel administrativo com nome/telefone/e-mail, conexões atuais, MAC/IP/hostname real, pagamento, gateway, bloqueio e liberação.
 
-## O que o protótipo faz
-- Cria cobrança Pix de R$ 15,00 no Mercado Pago.
-- Define expiração da cobrança em 30 minutos.
-- Retorna QR Code e copia e cola ao portal sem revelar Access Token.
-- Consulta status diretamente no Mercado Pago; o browser não pode declarar aprovação.
-- Cifra a senha do Hotspot com AES-256-GCM antes de gravá-la no JSON local.
-- Depois de aprovado, cria/atualiza usuário via REST HTTPS.
-- Renova: soma 24 horas ao vencimento atual se ainda válido; se expirado, inicia 24 horas na nova aprovação.
-- Rotina de 15 segundos consulta pagamentos pendentes e tenta provisionamento novamente.
-- Rotina desabilita usuário e remove sessões ao alcançar o vencimento absoluto.
+## Provedores implementados
 
-O portal possui interface de checkout, mas a URL da API permanece vazia e o botão desativado até validar HTTPS confiável no portal e na API, VETH, NAT, firewall e CORS. O serviço não inicia em HTTP e exige certificado/chave TLS.
+### Mercado Pago
+- Criação de Pix, QR/copia e cola e recuperação de cobrança.
+- Consulta server-side e validação de ID, referência externa, valor e moeda.
+- O browser não pode informar status de aprovação.
+- Reconciliação periódica de reembolsos/chargebacks.
 
-## Limite do REST RouterOS
-A REST API usa HTTP Basic e deve ser chamada somente pelo backend local, nunca por JavaScript público. A documentação informa que o REST não oferece CORS/preflight para uso direto do navegador. O serviço usa HTTPS com validação de certificado e usuário dedicado. A política `write` é ampla; restringir o usuário por IP /32, o serviço `www-ssl` por origem e firewall.
+### InfinitePay Checkout Integrado
+- Criação de link de pagamento, order_nsu, validade e pagamento único; exige Checkout Integrado habilitado na conta InfinitePay.
+- Retorno do checkout ao portal e webhook HTTPS isolado na porta 8444.
+- Webhook não possui assinatura; o backend confirma cada pagamento em /payment_check e valida success, paid e amount original.
+- Checkout não oferece sandbox. O primeiro teste exige compra real de baixo valor.
+- Cartão permanece habilitado mesmo quando Pix é habilitado; só o Pix pode ser ligado/desligado.
+- CGNAT impede webhook de entrada; nesse cenário o comprador precisa retornar ao portal para a confirmação server-side.
+- Avisos de estorno/cancelamento são sinalizados para revisão; a API não oferece consulta documentada de estorno que permita revogar automaticamente com segurança.
+- Outros gateways exigem adaptadores próprios.
 
-## Mercado Pago
-A API exige Access Token privado e `X-Idempotency-Key`. O formulário recolhe e-mail, CPF, telefone e senha; CPF é enviado para identificação do pagador e não é persistido no JSON. O token permanece no ambiente do container.
+## Identificação de dispositivos
 
-A cobrança Pix expira em 30 minutos. A aprovação do pagamento não é suficiente para liberar o cliente até o provisionamento RouterOS concluir. Estornos/chargebacks ainda não revogam automaticamente acessos já provisionados.
+O backend consulta /ip/hotspot/active e cruza IP com DHCP leases para obter MAC e hostname. Relaciona a sessão com a conta autenticada. Nome customizado do cliente prevalece; se não houver hostname nem nome customizado, o painel mostra “Não identificado pelo roteador”. Não tenta adivinhar modelo ou fabricante.
 
-## Tempo de acesso: 24 horas corridas
-`session-timeout=1d` limita cada sessão, mas um usuário pode autenticar novamente. O protótipo usa timestamp absoluto persistido e worker que desabilita o usuário e desconecta sessões ao vencer. Renovação antecipada soma 24 horas ao vencimento existente. NTP, reboot, falha elétrica e concorrência precisam ser testados no equipamento.
+## Bloqueios para produção
 
-## Trial e dispositivos
-Trial é por dispositivo/MAC e o RouterOS cria usuário dinâmico `T-` por MAC. O limite de 10 minutos e reset de 1 dia são configuráveis, mas o Trial padrão é independente do clique de comprar Pix. Testar MAC randomization.
+- Instalar Container no E50UG e confirmar device-mode.
+- Confirmar espaço NAND, VETH, WAN/LAN, DHCP/PPPoE/VLAN e firewall.
+- Emitir e testar certificados HTTPS.
+- Confirmar acesso REST e IP real de cliente visto pelo Container.
+- Testar porta pública 8444 ou validar o caminho alternativo de retorno se CGNAT.
+- Configurar credenciais reais do provedor e executar testes autorizados.
+- Homologar cadastro, 3 MACs, 3 sessões, janela 10m, pagamento, renovação, expiração, bloqueio, reboot, energia, backup e restauração.
 
-`shared-users=3` limita três sessões simultâneas com o mesmo usuário; não garante vínculo permanente a três MACs específicos.
-
-## Persistência e riscos
-- O banco atual é JSON atômico, não banco transacional; sem retenção automática, cluster ou recuperação garantida após queda de energia.
-- A chave AES e o JSON precisam ser copiados juntos.
-- O processo do container roda como root para gravar no volume persistente.
-- O armazenamento NAND interno pode desgastar; medir espaço e escrita antes de qualquer instalação.
-- Painel administrativo para troca de conta Mercado Pago ainda pendente.
-- Migração de contas preexistentes exige processo administrativo.
-- O protótipo não foi executado no E50UG físico.
-
-## Fontes técnicas
-- [hEX Refresh / E50UG](https://help.mikrotik.com/docs/spaces/UM/pages/279052324/hEX+refresh)
-- [RouterOS Containers](https://manual.mikrotik.com/docs/containers/)
-- [RouterOS REST API](https://manual.mikrotik.com/docs/developer-guides/rest-api/)
-- [HotSpot RouterOS](https://manual.mikrotik.com/docs/authentication-authorization-accounting/hotspot-captive-portal/)
-- [Mercado Pago Pix](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-payments/integration-configuration/integrate-pix)
+**A integração contínua e a construção ARMv5 não comprovam operação física. O sistema não está aprovado para produção até todos os testes de aceitação passarem.**

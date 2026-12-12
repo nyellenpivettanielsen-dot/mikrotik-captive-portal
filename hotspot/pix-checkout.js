@@ -15,10 +15,21 @@
   var qrImage = document.getElementById("pix-qr");
   var copyField = document.getElementById("pix-copy");
   var copyButton = document.getElementById("pix-copy-button");
+  var checkoutLink = document.getElementById("pix-checkout-link");
   var activePaymentId = null;
   var polling = false;
   var pollDeadline = 0;
   function message(text) { result.textContent = text; }
+  function showCheckoutLink(payment) {
+    if (!checkoutLink) return;
+    if (payment.ticket_url && /^https:\/\//.test(payment.ticket_url)) {
+      checkoutLink.href = payment.ticket_url;
+      checkoutLink.hidden = false;
+    } else {
+      checkoutLink.removeAttribute("href");
+      checkoutLink.hidden = true;
+    }
+  }
   function request(path, options) {
     return fetch(apiBase + path, options).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
@@ -30,11 +41,15 @@
   if (apiBase) {
     request("/api/v1/config", { method: "GET" }).then(function (config) {
       if (!config.pix_enabled) {
-        message("Pix ainda não disponível. O administrador precisa configurar a conta Mercado Pago no painel local.");
+        message("Pagamento ainda não disponível. O administrador precisa configurar um provedor no painel local.");
         return;
       }
       submit.disabled = false;
-      submit.textContent = "Gerar Pix de R$ 15,00";
+      submit.textContent = config.payment_provider === "infinitepay" ? "Gerar link de pagamento" : "Gerar Pix de R$ 15,00";
+      var cpfField = document.getElementById("pix-cpf");
+      var cpfLabel = document.getElementById("pix-cpf-label");
+      if (cpfField) { cpfField.required = config.payment_provider !== "infinitepay"; cpfField.hidden = config.payment_provider === "infinitepay"; }
+      if (cpfLabel) cpfLabel.hidden = config.payment_provider === "infinitepay";
       recoverSubmit.disabled = false;
       message("Informe seus dados para gerar a cobrança Pix ou recupere uma cobrança existente.");
     }).catch(function () {
@@ -60,12 +75,13 @@
     }).then(function (payment) {
       if (!payment.id) throw new Error("O serviço não retornou um identificador de cobrança.");
       activePaymentId = payment.id;
+      showCheckoutLink(payment);
       pollDeadline = Date.now() + (10 * 60 * 1000);
       copyField.value = payment.qr_code || "";
       qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";
       qrImage.hidden = !payment.qr_code_base64;
       qrWrap.hidden = !payment.qr_code && !payment.qr_code_base64;
-      message(payment.status === "creating" ? "Confirmando a criação da cobrança Pix…" : "Pix gerado. Após pagar, aguarde a confirmação.");
+      message(payment.status === "creating" ? "Confirmando a criação da cobrança…" : (payment.ticket_url ? "Link de pagamento criado. Abra o checkout e conclua o pagamento." : "Pix gerado. Após pagar, aguarde a confirmação."));
       polling = true;
       pollStatus();
     }).catch(function (error) {
@@ -89,6 +105,7 @@
     }).then(function (payment) {
       if (!payment.id) throw new Error("Não encontramos uma cobrança recuperável.");
       activePaymentId = payment.id;
+      showCheckoutLink(payment);
       pollDeadline = Date.now() + (10 * 60 * 1000);
       copyField.value = payment.qr_code || "";
       qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";
@@ -102,7 +119,7 @@
         if (window.showTab) window.showTab("login-panel");
         return;
       }
-      message(payment.status === "creating" ? "Localizamos a cobrança; confirmando no Mercado Pago…" : "Cobrança recuperada. Após pagar, aguarde a confirmação.");
+      message(payment.status === "creating" ? "Localizamos a cobrança; confirmando no provedor…" : (payment.ticket_url ? "Cobrança recuperada. Abra o checkout para pagar." : "Cobrança recuperada. Após pagar, aguarde a confirmação."));
       polling = true;
       pollStatus();
     }).catch(function (error) {
@@ -122,6 +139,7 @@
     }
     request("/api/v1/payments/" + encodeURIComponent(activePaymentId), { method: "GET" })
       .then(function (payment) {
+        if (payment.ticket_url) showCheckoutLink(payment);
         if (payment.qr_code || payment.qr_code_base64) {
           copyField.value = payment.qr_code || "";
           qrImage.src = payment.qr_code_base64 ? "data:image/png;base64," + payment.qr_code_base64 : "";

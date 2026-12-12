@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+	"strings"
+	"strconv"
 )
 
 var errNotFound = errors.New("not found")
@@ -15,10 +17,21 @@ type paymentGrant struct {
 	PaymentID string `json:"payment_id"`
 	ApprovedAt time.Time `json:"approved_at"`
 	Reversed bool `json:"reversed,omitempty"`
+	Manual bool `json:"manual,omitempty"`
+}
+
+type registeredDevice struct {
+	MAC string `json:"mac"`
+	Name string `json:"name"`
+	FirstSeen time.Time `json:"first_seen"`
+	LastSeen time.Time `json:"last_seen"`
 }
 
 type account struct {
+	Name string `json:"name,omitempty"`
 	Phone string `json:"phone"`
+	Email string `json:"email,omitempty"`
+	Devices []registeredDevice `json:"devices,omitempty"`
 	PasswordCipher string `json:"password_cipher"`
 	RouterOSUserID string `json:"routeros_user_id"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -35,6 +48,9 @@ type storeData struct {
 	Accounts map[string]account `json:"accounts"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
 	MPAccountID int64 `json:"mp_account_id,omitempty"`
+	PaymentProvider string `json:"payment_provider,omitempty"`
+	InfinitePayHandle string `json:"infinitepay_handle,omitempty"`
+	InfinitePayKeyCipher string `json:"infinitepay_key_cipher,omitempty"`
 }
 
 type fileStore struct {
@@ -190,6 +206,93 @@ func (s *fileStore) listAccounts() []account {
 	return out
 }
 
+
+func normalizeMAC(mac string) string {
+	mac = strings.ToUpper(strings.TrimSpace(mac))
+	mac = strings.ReplaceAll(mac, "-", ":")
+	parts := strings.Split(mac, ":")
+	if len(parts) != 6 { return "" }
+	for _, part := range parts {
+		if len(part) != 2 { return "" }
+		if _, err := strconv.ParseUint(part, 16, 8); err != nil { return "" }
+	}
+	return strings.Join(parts, ":")
+}
+
+
+func (s *fileStore) upsertDevice(phone, mac, name string, now time.Time) (account, error) {
+	mac = normalizeMAC(mac)
+	if mac == "" { return account{}, errors.New("MAC inválido") }
+	name = strings.TrimSpace(name)
+	nameRunes := []rune(name)
+	if len(nameRunes) > 48 { name = string(nameRunes[:48]) }
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			// Preserve customer-defined names across later logins.
+			acct.Devices[i].LastSeen = now.UTC()
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	if len(acct.Devices) >= 3 { return old, errors.New("limite de 3 dispositivos atingido") }
+	if name == "" { name = "Dispositivo " + strconv.Itoa(len(acct.Devices)+1) }
+	acct.Devices = append(acct.Devices, registeredDevice{MAC:mac, Name:name, FirstSeen:now.UTC(), LastSeen:now.UTC()})
+	s.data.Accounts[phone] = acct
+	if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+	return acct, nil
+}
+
+func (s *fileStore) renameDevice(phone, mac, name string, now time.Time) (account, error) {
+	mac = normalizeMAC(mac)
+	name = strings.TrimSpace(name)
+	nameRunes := []rune(name)
+	if mac == "" || len(nameRunes) == 0 || len(nameRunes) > 48 { return account{}, errors.New("dados do dispositivo inválidos") }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			acct.Devices[i].Name = name
+			acct.Devices[i].LastSeen = now.UTC()
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	return account{}, errNotFound
+}
+
+func (s *fileStore) deleteDevice(phone, mac string) (account, error) {
+	mac = normalizeMAC(mac)
+	if mac == "" { return account{}, errNotFound }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old, ok := s.data.Accounts[phone]
+	if !ok { return account{}, errNotFound }
+	acct := old
+	acct.Devices = append([]registeredDevice(nil), old.Devices...)
+	for i := range acct.Devices {
+		if acct.Devices[i].MAC == mac {
+			acct.Devices = append(acct.Devices[:i], acct.Devices[i+1:]...)
+			s.data.Accounts[phone] = acct
+			if err := s.flushLocked(); err != nil { s.data.Accounts[phone] = old; return account{}, err }
+			return acct, nil
+		}
+	}
+	return account{}, errNotFound
+}
+
 func (s *fileStore) getMPTokenCipher() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -276,11 +379,13 @@ func (s *fileStore) pruneSensitive(now time.Time) error {
 		}
 		if (o.Status == "rejected" || o.Status == "expired" || o.Status == "refunded" || o.Status == "creation_failed") && now.Sub(o.UpdatedAt) > 30*24*time.Hour {
 			if o.MPTokenCipher != "" { o.MPTokenCipher = ""; changed = true }
+			if o.ProviderCredentialCipher != "" { o.ProviderCredentialCipher = ""; changed = true }
 			if o.Phone != "" { o.Phone = ""; changed = true }
 			s.data.Orders[id] = o
 		}
 		if o.Status == "approved" && !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt.Add(180*24*time.Hour)) {
 			if o.MPTokenCipher != "" { o.MPTokenCipher = ""; changed = true }
+			if o.ProviderCredentialCipher != "" { o.ProviderCredentialCipher = ""; changed = true }
 			if o.Phone != "" { o.Phone = ""; changed = true }
 			s.data.Orders[id] = o
 		}
@@ -304,6 +409,50 @@ func (s *fileStore) flushLocked() error {
 	if dir, err := os.Open(filepath.Dir(s.path)); err == nil {
 		_ = dir.Sync()
 		_ = dir.Close()
+	}
+	return nil
+}
+
+
+// getPaymentProvider returns the configured gateway. Mercado Pago remains the
+// default for existing installations created before multi-provider support.
+func (s *fileStore) getPaymentProvider() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.data.PaymentProvider == "" { return "mercadopago" }
+	return s.data.PaymentProvider
+}
+
+func (s *fileStore) setPaymentProvider(provider string) error {
+	if provider != "mercadopago" && provider != "infinitepay" {
+		return errors.New("unsupported payment provider")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.data.PaymentProvider
+	s.data.PaymentProvider = provider
+	if err := s.flushLocked(); err != nil {
+		s.data.PaymentProvider = old
+		return err
+	}
+	return nil
+}
+
+func (s *fileStore) getInfinitePayConfig() (string, string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher
+}
+
+func (s *fileStore) setInfinitePayConfig(handle, keyCipher string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldHandle, oldCipher := s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher
+	s.data.InfinitePayHandle = strings.TrimSpace(handle)
+	s.data.InfinitePayKeyCipher = keyCipher
+	if err := s.flushLocked(); err != nil {
+		s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher = oldHandle, oldCipher
+		return err
 	}
 	return nil
 }

@@ -17,6 +17,6 @@ COPY --from=build /out/payment-service /payment-service
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /out/certs /certs
 COPY --from=build /out/var/lib/hotspot /var/lib/hotspot
-EXPOSE 8443
+EXPOSE 8443 8444
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/payment-service", "healthcheck"]
 ENTRYPOINT ["/payment-service"]

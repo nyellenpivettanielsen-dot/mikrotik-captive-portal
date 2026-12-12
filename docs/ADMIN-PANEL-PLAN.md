@@ -1,41 +1,53 @@
-# Painel administrativo Mercado Pago — implementação
+# Painel administrativo ErnestoNet
 
 ## Estado
 
-O painel está implementado no backend local e embutido no binário Go. Rota: /admin. Não é hospedado fora do E50UG.
+Painel implementado no backend local e embutido no binário Go. Rota: `/admin`; não é hospedado fora do E50UG.
 
 ## Proteções
 
-- HTTPS obrigatório, com certificado confiável.
-- Basic Auth; usuário fixo admin e senha configurada por ADMIN_PASSWORD (mínimo 16 caracteres).
-- Allowlist de IP/CIDR configurada por ADMIN_ALLOWED_CIDRS; rede de clientes não deve constar.
-- Rate limit por IP.
-- CSP, X-Frame-Options, no-store e no-referrer.
+- HTTPS obrigatório.
+- Basic Auth; usuário configurável por `ADMIN_USERNAME` e senha `ADMIN_PASSWORD`, derivada com PBKDF2-HMAC-SHA256 e salt aleatório.
+- Allowlist `ADMIN_ALLOWED_CIDRS`, limitada à rede administrativa; nunca incluir a rede de clientes.
+- Rate limit, CSP, X-Frame-Options, no-store e no-referrer.
 - POST exige Origin igual à origem HTTPS do próprio painel.
-- Access Token nunca é retornado ao browser ou escrito em logs.
-- Token é validado diretamente no endpoint Mercado Pago /users/me antes de salvar.
-- Token atual é cifrado com AES-256-GCM no state.json.
+- Credenciais de pagamento cifradas com AES-256-GCM; segredos nunca retornam ao navegador ou logs.
+
+## Dados reais exibidos
+
+- Clientes: nome completo informado no cadastro, telefone, e-mail, situação, vencimento e número de aparelhos.
+- Conectados: nome do aparelho salvo pelo cliente ou hostname DHCP real; conta responsável, e-mail, IP, MAC, tempo conectado e método de autenticação.
+- Se o roteador não fornecer hostname e o cliente não tiver nomeado o aparelho, o painel mostra “Não identificado pelo roteador”. Não infere marca/modelo nem inventa proprietário.
+- Pagamentos: cliente, telefone, provedor, status, valor, criação, aprovação e provisionamento.
+- Sessões temporárias de pagamento são identificadas como temporárias e não são atribuídas a uma conta paga.
+
+## Provedores de pagamento
+
+- Mercado Pago: Access Token validado no endpoint `/users/me`, cifrado e persistido; seleção ativa pelo painel.
+- InfinitePay: InfiniteTag e API Key `inchk_` cifradas e persistidas; o Checkout é selecionado como provedor ativo após salvar.
+- O provedor salvo por último fica ativo para novas cobranças; cada pedido mantém sua própria credencial cifrada para a reconciliação histórica.
+- InfinitePay não oferece sandbox para o Checkout. O painel salva a chave sem criar cobrança; a validação real exige transação baixa.
+- InfinitePay webhook é unsigned: o backend consulta `/payment_check` antes de liberar. Avisos de estorno/cancelamento são sinalizados para revisão e não alteram acesso sozinhos.
 
 ## Rotas
 
 - GET /admin — interface HTML embutida.
-- GET /admin/api/status — valida credencial atual e retorna ID/apelido da conta e preço.
-- POST /admin/api/token — recebe Access Token por HTTPS, valida, cifra e persiste.
-
-## Troca de credencial e pedidos antigos
-
-Cada pedido guarda a credencial Mercado Pago cifrada e o ID da conta que o criou.
-- Se o token novo pertence à mesma conta, o serviço atualiza atomicamente a credencial cifrada dos pedidos ainda em reconciliação.
-- Se o token novo pertence a outra conta, os pedidos antigos continuam usando a credencial antiga cifrada.
-- Não revogar o token antigo da conta anterior enquanto existirem cobranças ou janela de reconciliação pendentes. Se a conta antiga for encerrada, o serviço pode perder a capacidade de detectar estornos/chargebacks antigos.
+- GET /admin/api/status — valida credencial Mercado Pago e retorna ID/apelido da conta.
+- GET /admin/api/payment-config — provedor ativo, estado das configurações e URL do webhook.
+- GET /admin/api/overview — clientes, conexões ativas e pagamentos.
+- POST /admin/api/token — valida, cifra e ativa Mercado Pago.
+- POST /admin/api/infinitepay — cifra e ativa InfinitePay.
+- POST /admin/api/accounts/block — bloqueia usuário RouterOS e desconecta sessões.
+- POST /admin/api/accounts/release — reativa conta; se vencida, concede 24 horas administrativas.
 
 ## Configuração obrigatória
 
-- ADMIN_PASSWORD: senha longa e exclusiva; não colocar no GitHub.
-- ADMIN_ALLOWED_CIDRS: IP /32 ou segmento de gestão dedicado; não incluir a rede Hotspot.
-- DATA_ENCRYPTION_KEY: backup protegido obrigatório. Sem ela, tokens e senhas cifrados não podem ser recuperados.
-- Certificado TLS do painel/API precisa ser confiável nos dispositivos administrativos.
+- ADMIN_PASSWORD: senha forte e exclusiva.
+- ADMIN_ALLOWED_CIDRS: IP /32 ou segmento de gestão dedicado.
+- DATA_ENCRYPTION_KEY: backup protegido obrigatório; sem ela, credenciais e senhas cifradas não podem ser recuperadas.
+- Certificado TLS confiável.
+- Para InfinitePay, porta TCP/8444 pública encaminhada ao listener exclusivo do webhook. CGNAT impede notificação de entrada; retorno do comprador ao portal continua sendo alternativa de confirmação.
 
 ## Validação restante
 
-O painel foi compilado e tem testes de unidade para store e allowlist, mas ainda precisa de teste físico no E50UG: IP real visto pelo Container após NAT, HTTPS, senha, bloqueio fora da allowlist, rotação de token de mesma conta e troca para conta diferente.
+Homologar fisicamente no E50UG: IP visto pelo Container após NAT, HTTPS, Basic Auth, allowlist, leitura de sessões RouterOS, bloqueio/liberação, rotação de credenciais, Mercado Pago sandbox, InfinitePay com compra real baixa, webhook/CGNAT e restauração USB.

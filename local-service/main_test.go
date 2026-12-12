@@ -402,8 +402,12 @@ func TestPaymentStatusRejectsWrongAmountOrCurrency(t *testing.T) {
 func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 	_, network, err := net.ParseCIDR("192.168.99.10/32")
 	if err != nil { t.Fatal(err) }
+	salt, hash, err := newAdminPasswordHash("a-very-long-test-admin-password")
+	if err != nil { t.Fatal(err) }
 	a := &app{
-		adminPassword:"a-very-long-test-admin-password",
+		adminUsername:"admin",
+		adminPasswordSalt:salt,
+		adminPasswordHash:hash,
 		adminCIDRs:[]*net.IPNet{network},
 		adminLimiter:newRateLimiter(10, time.Minute),
 	}
@@ -412,14 +416,14 @@ func TestAdminMiddlewareRequiresAllowedIPAndPassword(t *testing.T) {
 	}))
 	req := httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
 	req.RemoteAddr = "192.168.99.10:50000"
-	req.SetBasicAuth("admin", a.adminPassword)
+	req.SetBasicAuth("admin", "a-very-long-test-admin-password")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent { t.Fatalf("allowed admin status=%d", rec.Code) }
 
 	req = httptest.NewRequest(http.MethodGet, "https://admin.example/admin", nil)
 	req.RemoteAddr = "192.168.99.11:50000"
-	req.SetBasicAuth("admin", a.adminPassword)
+	req.SetBasicAuth("admin", "a-very-long-test-admin-password")
 	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNotFound { t.Fatalf("unlisted IP status=%d", rec.Code) }
@@ -478,4 +482,16 @@ func TestPublicConfigDisablesPixUntilTokenConfigured(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(),&got); err != nil { t.Fatal(err) }
 	if got["pix_enabled"] != false { t.Fatalf("pix_enabled should be false: %v",got) }
 	if got["price_cents"] != float64(1500) { t.Fatalf("price_cents=%v",got["price_cents"]) }
+}
+
+
+func TestRecomputeExpiryIncludesAdministratorGrant(t *testing.T) {
+	base := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	acct := account{Grants:[]paymentGrant{{PaymentID:"paid-1",ApprovedAt:base.Add(-48*time.Hour)}}}
+	acct.Grants = append(acct.Grants,paymentGrant{PaymentID:"admin-1",ApprovedAt:base,Manual:true})
+	expiry, last := recomputeExpiry(acct)
+	if want := base.Add(24*time.Hour); !expiry.Equal(want) || last != "admin-1" { t.Fatalf("manual grant expiry=%s last=%s want=%s",expiry,last,want) }
+	acct.Grants = append(acct.Grants,paymentGrant{PaymentID:"paid-2",ApprovedAt:base.Add(time.Hour)})
+	expiry, last = recomputeExpiry(acct)
+	if want := base.Add(48*time.Hour); !expiry.Equal(want) || last != "paid-2" { t.Fatalf("paid renewal after manual grant: expiry=%s last=%s want=%s",expiry,last,want) }
 }
