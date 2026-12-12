@@ -1,34 +1,37 @@
 <!doctype html>
-<html lang="en">
-
+<html lang="pt-BR">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="refresh" content="2; url=$(link-redirect)">
-    <meta http-equiv="pragma" content="no-cache">
-    <meta http-equiv="expires" content="-1">
-    <title>Internet hotspot - Redirect</title>
-    <link rel="stylesheet" href="css/style.css">
-    <script>
-        function startClock() {
-            $(if popup == 'true')
-            open('$(link-status)', 'hotspot_status', 'toolbar=0,location=0,directories=0,status=0,menubars=0,resizable=1,width=290,height=200');
-        $(endif)
-        location.href = unescape('$(link-redirect-esc)');
-        }
-
-    </script> 
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="-1">
+<title>ErnestoNet — Conectando</title>
+<link rel="stylesheet" href="css/style.css">
+<script>
+(function(){
+ "use strict";
+ var redirected=false;
+ function go(){if(redirected)return;redirected=true;location.href=unescape('$(link-redirect-esc)');}
+ function registerAndGo(){
+  var phone='$(username)'.replace(/[^0-9]/g,'');
+  if(!phone){go();return;}
+  var endpoint='https://$(hostname):8443/api/v1/devices/register-session';
+  fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone}),keepalive:true})
+   .then(function(response){return response.json().catch(function(){return {};}).then(function(body){if(!response.ok){var node=document.getElementById('device-message');if(node)node.textContent=body.error||'Não foi possível registrar este aparelho.';}});})
+   .catch(function(){var node=document.getElementById('device-message');if(node)node.textContent='Não foi possível confirmar o cadastro do aparelho. Verifique a conexão.';})
+   .finally(function(){window.setTimeout(go,250);});
+  window.setTimeout(go,2500);
+ }
+ window.addEventListener('load',registerAndGo);
+})();
+</script>
 </head>
-
-<body onLoad="startClock()">
-    <div class="ie-fixMinHeight">
-        <div class="main">
-            <div class="wrap">
-                <h1>You are logged in</h1>
-                <p class="info">If nothing happens, click <a href="$(link-redirect)">here</a></p>
-            </div>
-        </div>
-    </div>
+<body>
+<div class="ie-fixMinHeight"><main class="main"><div class="wrap">
+<h1>ErnestoNet</h1>
+<p class="info">Verificando seu aparelho e conectando à internet…</p>
+<p id="device-message" class="info"></p>
+<p><a href="$(link-redirect)">Continuar</a></p>
+</div></main></div>
 </body>
-
 </html>
