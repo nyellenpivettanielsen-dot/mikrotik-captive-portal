@@ -102,7 +102,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 		deviceName := strings.TrimSpace(session.HostName)
 		if hasAccount {
 			for _, registered := range acct.Devices {
-				if registered.MAC == normalizeMAC(session.MAC) && strings.TrimSpace(registered.Name) != "" && !strings.HasPrefix(strings.TrimSpace(registered.Name), "Dispositivo ") {
+				if registered.MAC == normalizeMAC(session.MAC) && strings.TrimSpace(registered.Name) != "" && strings.TrimSpace(registered.Name) != "Dispositivo 1" && strings.TrimSpace(registered.Name) != "Dispositivo 2" && strings.TrimSpace(registered.Name) != "Dispositivo 3" {
 					deviceName = registered.Name
 					break
 				}
