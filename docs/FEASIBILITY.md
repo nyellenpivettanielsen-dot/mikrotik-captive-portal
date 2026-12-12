@@ -26,7 +26,7 @@
 - Reconciliação periódica de reembolsos/chargebacks.
 
 ### InfinitePay Checkout Integrado
-- Criação de link de pagamento, order_nsu, validade e pagamento único.
+- Criação de link de pagamento, order_nsu, validade e pagamento único; exige Checkout Integrado habilitado na conta InfinitePay.
 - Retorno do checkout ao portal e webhook HTTPS isolado na porta 8444.
 - Webhook não possui assinatura; o backend confirma cada pagamento em /payment_check e valida success, paid e amount original.
 - Checkout não oferece sandbox. O primeiro teste exige compra real de baixo valor.
