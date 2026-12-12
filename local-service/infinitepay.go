@@ -54,7 +54,7 @@ func (p *paymentClient) createInfinitePay(ctx context.Context, req createPayment
 		
 	}
 	body.Webhook.URL = webhookURL
-	body.Webhook.Events = []string{"paid", "settled", "refunded", "canceled"}
+	body.Webhook.Events = []string{"created", "paid", "settled", "canceled", "refunded", "payment_failed"}
 	body.Items = append(body.Items, struct {
 		Description string `json:"description"`
 		Price int64 `json:"price"`
