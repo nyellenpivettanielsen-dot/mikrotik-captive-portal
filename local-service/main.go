@@ -98,11 +98,13 @@ func main() {
 		infiniteKey, err = vault.open(infiniteKeyCipher)
 		if err != nil { log.Fatalf("decrypt stored InfinitePay credential: %v", err) }
 	}
+	webhookURL := envOr("INFINITEPAY_WEBHOOK_URL", strings.TrimRight(portalOrigin, "/") + ":8444/api/v1/webhooks/infinitepay")
+	if !strings.HasPrefix(webhookURL, "https://") { log.Fatal("INFINITEPAY_WEBHOOK_URL must use HTTPS") }
 	payments := &paymentClient{
 		token:token, provider:store.getPaymentProvider(), http:paymentHTTP, priceCents:priceCents,
 		infiniteHandle:infiniteHandle, infiniteAPIKey:infiniteKey,
 		infiniteRedirectURL:portalOrigin + "/login.html",
-		infiniteWebhookURL:envOr("INFINITEPAY_WEBHOOK_URL", strings.TrimRight(portalOrigin, "/") + ":8444/api/v1/webhooks/infinitepay"),
+		infiniteWebhookURL:webhookURL,
 	}
 	a := &app{
 		payments: payments,
