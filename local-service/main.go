@@ -109,6 +109,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/config", a.publicConfig)
+	mux.HandleFunc("POST /api/v1/accounts/register", a.registerAccount)
+	mux.HandleFunc("POST /api/v1/accounts/dashboard", a.accountDashboard)
 	mux.HandleFunc("POST /api/v1/dashboard/session", a.customerDashboard)
 	mux.HandleFunc("POST /api/v1/devices/register-session", a.registerSessionDevice)
 	mux.HandleFunc("POST /api/v1/devices/list", a.listDevices)
