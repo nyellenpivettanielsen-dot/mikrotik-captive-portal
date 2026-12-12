@@ -652,6 +652,7 @@ func (a *app) provisionOrder(ctx context.Context, o order) error {
 	} else {
 		acct = account{Phone:current.Phone, PasswordCipher:current.PasswordCipher}
 	}
+	if acct.Email == "" { acct.Email = current.Email }
 	if !hasGrant(acct.Grants, current.PublicID) {
 		acct.Grants = append(acct.Grants, paymentGrant{PaymentID:current.PublicID, ApprovedAt:current.ApprovedAt})
 	}
