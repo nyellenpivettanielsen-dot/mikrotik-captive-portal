@@ -47,6 +47,9 @@ type storeData struct {
 	Accounts map[string]account `json:"accounts"`
 	MPTokenCipher string `json:"mp_token_cipher,omitempty"`
 	MPAccountID int64 `json:"mp_account_id,omitempty"`
+	PaymentProvider string `json:"payment_provider,omitempty"`
+	InfinitePayHandle string `json:"infinitepay_handle,omitempty"`
+	InfinitePayKeyCipher string `json:"infinitepay_key_cipher,omitempty"`
 }
 
 type fileStore struct {
@@ -403,6 +406,50 @@ func (s *fileStore) flushLocked() error {
 	if dir, err := os.Open(filepath.Dir(s.path)); err == nil {
 		_ = dir.Sync()
 		_ = dir.Close()
+	}
+	return nil
+}
+
+
+// getPaymentProvider returns the configured gateway. Mercado Pago remains the
+// default for existing installations created before multi-provider support.
+func (s *fileStore) getPaymentProvider() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.data.PaymentProvider == "" { return "mercadopago" }
+	return s.data.PaymentProvider
+}
+
+func (s *fileStore) setPaymentProvider(provider string) error {
+	if provider != "mercadopago" && provider != "infinitepay" {
+		return errors.New("unsupported payment provider")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := s.data.PaymentProvider
+	s.data.PaymentProvider = provider
+	if err := s.flushLocked(); err != nil {
+		s.data.PaymentProvider = old
+		return err
+	}
+	return nil
+}
+
+func (s *fileStore) getInfinitePayConfig() (string, string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher
+}
+
+func (s *fileStore) setInfinitePayConfig(handle, keyCipher string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	oldHandle, oldCipher := s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher
+	s.data.InfinitePayHandle = strings.TrimSpace(handle)
+	s.data.InfinitePayKeyCipher = keyCipher
+	if err := s.flushLocked(); err != nil {
+		s.data.InfinitePayHandle, s.data.InfinitePayKeyCipher = oldHandle, oldCipher
+		return err
 	}
 	return nil
 }
