@@ -23,7 +23,7 @@ type registeredDevice struct {
 	MAC string `json:"mac"`
 	Name string `json:"name"`
 	FirstSeen time.Time `json:"first_seen"`
-	LastSeen time.Time `json:"last_seen"
+	LastSeen time.Time `json:"last_seen"`
 }
 
 type account struct {
