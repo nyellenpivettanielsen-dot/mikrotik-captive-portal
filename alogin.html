@@ -15,14 +15,26 @@
  function registerAndGo(){
   var rawUser='$(username)';
   // Trial accounts and voucher identities are not customer phone accounts.
-  if(!/^\\d{10,13}$/.test(rawUser)){go();return;}
-  var phone=rawUser;
+  if(!/^\d{10,13}$/.test(rawUser)){go();return;}
   var endpoint='https://$(hostname):8443/api/v1/devices/register-session';
-  fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone}),keepalive:true})
-   .then(function(response){return response.json().catch(function(){return {};}).then(function(body){if(!response.ok){var node=document.getElementById('device-message');if(node)node.textContent=body.error||'Não foi possível registrar este aparelho.';}});})
-   .catch(function(){var node=document.getElementById('device-message');if(node)node.textContent='Não foi possível confirmar o cadastro do aparelho. Verifique a conexão.';})
-   .finally(function(){window.setTimeout(go,250);});
-  window.setTimeout(go,2500);
+  fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:rawUser}),keepalive:true})
+   .then(function(response){
+    return response.json().catch(function(){return {};}).then(function(body){
+     if(!response.ok){
+      var node=document.getElementById('device-message');
+      if(node)node.textContent=body.error||'Não foi possível registrar este aparelho.';
+      window.setTimeout(go,2200);
+      return;
+     }
+     window.setTimeout(go,250);
+    });
+   })
+   .catch(function(){
+    var node=document.getElementById('device-message');
+    if(node)node.textContent='Não foi possível confirmar o cadastro deste aparelho. A conexão será aberta, mas talvez seja necessário entrar novamente.';
+    window.setTimeout(go,2200);
+   });
+  window.setTimeout(go,4000);
  }
  window.addEventListener('load',registerAndGo);
 })();
