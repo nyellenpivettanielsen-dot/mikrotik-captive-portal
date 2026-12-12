@@ -32,6 +32,7 @@ type app struct {
 	recoverLimiter *rateLimiter
 	recoverPhoneLimiter *rateLimiter
 	adminLimiter *rateLimiter
+	deviceLimiter *rateLimiter
 	createMu sync.Mutex
 	billingMu sync.Mutex
 	lastPrune time.Time
@@ -92,6 +93,7 @@ func main() {
 		recoverLimiter: newRateLimiter(5, time.Minute),
 		recoverPhoneLimiter: newRateLimiter(5, 15*time.Minute),
 		adminLimiter: newRateLimiter(10, time.Minute),
+		deviceLimiter: newRateLimiter(20, time.Minute),
 		providerChecks: make(map[string]time.Time),
 	}
 	go a.runWorker()
@@ -99,6 +101,10 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /api/v1/config", a.publicConfig)
+	mux.HandleFunc("POST /api/v1/devices/register-session", a.registerSessionDevice)
+	mux.HandleFunc("POST /api/v1/devices/list", a.listDevices)
+	mux.HandleFunc("PATCH /api/v1/devices", a.renameDevice)
+	mux.HandleFunc("DELETE /api/v1/devices", a.deleteDevice)
 	mux.HandleFunc("POST /api/v1/payments", a.createPayment)
 	mux.HandleFunc("POST /api/v1/payments/recover", a.recoverPayment)
 	mux.HandleFunc("GET /api/v1/payments/{id}", a.getPayment)
@@ -182,7 +188,7 @@ func (a *app) cors(next http.Handler) http.Handler {
 		if origin != "" && origin == a.origin {
 			w.Header().Set("Access-Control-Allow-Origin", a.origin)
 			w.Header().Set("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
 		if r.Method == http.MethodOptions {
@@ -202,6 +208,126 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status":"ok"})
 }
 
+
+
+type deviceSessionRequest struct {
+	Phone string `json:"phone"`
+}
+
+type deviceCredentialsRequest struct {
+	Phone string `json:"phone"`
+	Password string `json:"password"`
+	MAC string `json:"mac"`
+	Name string `json:"name"`
+}
+
+func decodeDeviceCredentials(w http.ResponseWriter, r *http.Request) (deviceCredentialsRequest, bool) {
+	var req deviceCredentialsRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return req, false
+	}
+	req.Phone = normalizePhone(req.Phone)
+	if !validPhone(req.Phone) || len(req.Password) < 8 || len(req.Password) > 72 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"telefone ou senha inválidos"})
+		return req, false
+	}
+	return req, true
+}
+
+func (a *app) authenticatedDeviceAccount(w http.ResponseWriter, r *http.Request) (account, bool) {
+	req, ok := decodeDeviceCredentials(w, r)
+	if !ok { return account{}, false }
+	acct, exists := a.store.getAccount(req.Phone)
+	if !exists || acct.Disabled || !acct.ExpiresAt.After(time.Now().UTC()) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error":"é necessário ter um plano ativo"})
+		return account{}, false
+	}
+	password, err := a.vault.open(acct.PasswordCipher)
+	if err != nil || subtle.ConstantTimeCompare([]byte(password), []byte(req.Password)) != 1 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error":"telefone ou senha não conferem"})
+		return account{}, false
+	}
+	return acct, true
+}
+
+// registerSessionDevice is called after a successful Hotspot login. The client
+// sends only its account name; MAC and IP are verified against RouterOS Active.
+func (a *app) registerSessionDevice(w http.ResponseWriter, r *http.Request) {
+	if !a.deviceLimiter.allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error":"muitas tentativas; aguarde um pouco"})
+		return
+	}
+	var req deviceSessionRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return
+	}
+	req.Phone = normalizePhone(req.Phone)
+	if !validPhone(req.Phone) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"usuário inválido"})
+		return
+	}
+	ip := clientIP(r)
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	device, err := a.router.findHotspotDevice(ctx, req.Phone, ip)
+	if err != nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error":"não foi possível verificar a sessão no MikroTik; tente conectar novamente"})
+		return
+	}
+	acct, exists := a.store.getAccount(req.Phone)
+	if !exists || acct.Disabled || !acct.ExpiresAt.After(time.Now().UTC()) {
+		_ = a.router.disconnectHotspotSession(ctx, req.Phone, ip)
+		writeJSON(w, http.StatusForbidden, map[string]string{"error":"plano não ativo; acesso desconectado"})
+		return
+	}
+	updated, err := a.store.upsertDevice(req.Phone, device.MAC, device.HostName, time.Now().UTC())
+	if err != nil {
+		if strings.Contains(err.Error(), "limite de 3 dispositivos") {
+			_ = a.router.disconnectHotspotSession(ctx, req.Phone, ip)
+			writeJSON(w, http.StatusConflict, map[string]string{"error":"sua conta já possui três aparelhos cadastrados. Remova um aparelho antigo para liberar este."})
+			return
+		}
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"não foi possível registrar o aparelho"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"registered":true,"device":device,"used":len(updated.Devices),"limit":3})
+}
+
+func (a *app) listDevices(w http.ResponseWriter, r *http.Request) {
+	acct, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":acct.Devices,"used":len(acct.Devices),"limit":3})
+}
+
+func (a *app) renameDevice(w http.ResponseWriter, r *http.Request) {
+	acct, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	var req deviceCredentialsRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8*1024)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return
+	}
+	updated, err := a.store.renameDevice(acct.Phone, req.MAC, req.Name, time.Now().UTC())
+	if err != nil { writeJSON(w, http.StatusBadRequest, map[string]string{"error":err.Error()}); return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":updated.Devices,"used":len(updated.Devices),"limit":3})
+}
+
+func (a *app) deleteDevice(w http.ResponseWriter, r *http.Request) {
+	acct, ok := a.authenticatedDeviceAccount(w, r)
+	if !ok { return }
+	var req deviceCredentialsRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8*1024)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error":"dados inválidos"})
+		return
+	}
+	updated, err := a.store.deleteDevice(acct.Phone, req.MAC)
+	if err != nil { writeJSON(w, http.StatusNotFound, map[string]string{"error":"dispositivo não encontrado"}); return }
+	writeJSON(w, http.StatusOK, map[string]any{"devices":updated.Devices,"used":len(updated.Devices),"limit":3})
+}
 
 type recoverPaymentRequest struct {
 	Phone string `json:"phone"`
