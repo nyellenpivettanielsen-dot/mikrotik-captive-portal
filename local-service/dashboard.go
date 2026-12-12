@@ -80,7 +80,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 		state := "no_plan"
 		if acct.Disabled && !acct.ExpiresAt.IsZero() { state = "blocked" } else if acct.ExpiresAt.After(now) { state = "active" } else if !acct.ExpiresAt.IsZero() { state = "expired" }
 		accountRows = append(accountRows, map[string]any{
-			"phone":acct.Phone,"email":acct.Email,"status":state,"expires_at":acct.ExpiresAt,
+			"name":acct.Name,"phone":acct.Phone,"email":acct.Email,"status":state,"expires_at":acct.ExpiresAt,
 			"devices":acct.Devices,"device_count":len(acct.Devices),
 			"created_at":acct.CreatedAt,"updated_at":acct.UpdatedAt,
 		})
@@ -89,7 +89,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 	orderRows := make([]map[string]any, 0, len(orders))
 	for _, o := range orders {
 		orderRows = append(orderRows, map[string]any{
-			"id":o.PublicID,"phone":o.Phone,"provider":o.Provider,"status":o.Status,"provider_review_required":o.ProviderReviewRequired,
+			"id":o.PublicID,"name":o.Name,"phone":o.Phone,"provider":o.Provider,"status":o.Status,"provider_review_required":o.ProviderReviewRequired,
 			"amount_cents":o.AmountCents,"created_at":o.CreatedAt,
 			"approved_at":o.ApprovedAt,"expires_at":o.AccessExpiresAt,
 			"provisioned":o.Provisioned,
@@ -110,9 +110,11 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 		}
 		if deviceName == "" { deviceName = "Não identificado pelo roteador" }
 		ownerStatus := "sem_cadastro_local"
+		ownerName := ""
 		ownerEmail := ""
 		if hasAccount {
 			ownerStatus = "conta_local"
+			ownerName = acct.Name
 			ownerEmail = acct.Email
 		}
 		if strings.HasPrefix(strings.ToUpper(phone), "T-") {
@@ -121,7 +123,7 @@ func (a *app) adminOverview(w http.ResponseWriter, r *http.Request) {
 			ownerEmail = ""
 		}
 		sessionRows = append(sessionRows, map[string]any{
-			"user":session.User,"owner_phone":phone,"owner_email":ownerEmail,
+			"user":session.User,"owner_name":ownerName,"owner_phone":phone,"owner_email":ownerEmail,
 			"owner_status":ownerStatus,"device_name":deviceName,
 			"ip":session.Address,"mac":normalizeMAC(session.MAC),
 			"uptime":session.Uptime,"login_by":session.LoginBy,
