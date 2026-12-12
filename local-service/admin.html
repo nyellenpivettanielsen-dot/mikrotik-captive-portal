@@ -39,7 +39,7 @@ function request(url,options){return fetch(url,Object.assign({credentials:"same-
 function show(text,kind){message.textContent=text;message.className="status "+(kind||"");}
 function fmtDate(v){if(!v||v==="0001-01-01T00:00:00Z")return "—";var d=new Date(v);return isNaN(d.getTime())?"—":d.toLocaleString("pt-BR");}
 function money(v){return "R$ "+(Number(v||0)/100).toFixed(2).replace(".",",");}
-function esc(v){return String(v==null?"":v).replace(/[&<>"\']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","\'":"&#39;"}[ch];});}
+function esc(v){return String(v==null?"":v).replace(/[&<>"\']/g,function(ch){if(ch==="&")return "&amp;";if(ch==="<")return "&lt;";if(ch===">")return "&gt;";if(ch===String.fromCharCode(34))return "&quot;";return "&#39;";});}
 function pill(v){var names={active:"Ativo",expired:"Vencido",blocked:"Bloqueado",no_plan:"Sem plano",approved:"Pago",pending:"Pendente",rejected:"Recusado",refunded:"Estornado",expired_payment:"Expirado",creating:"Criando"};var cls=v==="active"||v==="approved"?"active":v==="pending"||v==="creating"?"pending":v==="blocked"||v==="expired"||v==="rejected"||v==="refunded"?"blocked":"";return '<span class="pill '+cls+'">'+esc(names[v]||v||"—")+'</span>';}
 function table(headers,rows){if(!rows.length)return '<p class="muted">Nenhum registro.</p>';return '<table><thead><tr>'+headers.map(function(h){return "<th>"+h+"</th>";}).join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table>';}
 function render(){
