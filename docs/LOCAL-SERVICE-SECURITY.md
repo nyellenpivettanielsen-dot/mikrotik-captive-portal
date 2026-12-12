@@ -1,32 +1,30 @@
-# Segurança do serviço local
+# Segurança do serviço local ErnestoNet
 
-Este serviço roda no próprio E50UG. Não há backend externo. O state.json, root-dir e certificados ficam na NAND interna por requisito; USB é somente backup. A decisão contraria a recomendação MikroTik de usar disco externo para volumes Container, então a margem NAND precisa ser medida. O RouterOS pode manter gravações em cache por até cerca de 40 segundos; perda abrupta de energia nesse intervalo pode corromper o state.json ou certificados.
+O serviço roda no próprio E50UG. Não há backend de aplicação externo. State JSON, credenciais cifradas, root-dir e certificados ficam na NAND interna por requisito; USB é somente backup. A NAND contraria a recomendação MikroTik para volumes Container e exige medir margem livre e desgaste. Perda abrupta de energia pode corromper dados ainda em cache.
 
 ## Segredos
 
-- Access Token Mercado Pago somente no backend. Na primeira inicialização é fornecido por variável; depois é cifrado e persistido no state.json.
-- Cada cobrança guarda cópia cifrada do token e ID da conta que a criou. Se o token novo for da mesma conta, pedidos em reconciliação recebem a nova credencial atomicamente; se for outra conta, os pedidos antigos continuam com o token anterior. Não revogar o token antigo enquanto houver cobranças ou reconciliação pendente.
-- Senhas Hotspot são cifradas com AES-256-GCM.
-- `DATA_ENCRYPTION_KEY` deve ser 32 bytes aleatórios em Base64. Faça cópia segura junto do backup; sem ela não é possível abrir os dados cifrados.
-- Não inserir token, senha, CPF ou dados de clientes no GitHub, HTML, JavaScript, URL ou logs.
+- Mercado Pago Access Token e InfinitePay API Key são mantidos somente no backend e cifrados com AES-256-GCM no state.json.
+- Cada pedido guarda a credencial cifrada usada para criar a cobrança, para que troca de provedor/credencial não altere pedidos históricos.
+- Senhas das contas e credenciais Hotspot são cifradas; `DATA_ENCRYPTION_KEY` deve ser 32 bytes aleatórios em Base64 e ter backup protegido.
+- Não inserir token, API Key, senha, CPF ou dados de clientes no GitHub, HTML, JavaScript, URL ou logs.
+- A API Key InfinitePay começa com `inchk_`, é enviada apenas no header `X-Api-Key` do backend e nunca vai para o navegador.
 
-## Painel administrativo Mercado Pago
+## Painel administrativo
 
-O painel local está em `/admin`:
-- HTTPS obrigatório;
-- Basic Auth com usuário configurável `ADMIN_USERNAME` (conta mestre `ernestomasterbo`) e senha `ADMIN_PASSWORD` (mínimo 11 caracteres, derivada com PBKDF2-HMAC-SHA256 e salt aleatório);
-- allowlist `ADMIN_ALLOWED_CIDRS`, limitada a IP/CIDR de gestão;
-- rate limit;
-- validação do token no endpoint `/users/me` antes de salvar;
-- token salvo cifrado, nunca retornado ao navegador.
+`/admin` exige:
+- HTTPS confiável;
+- Basic Auth, usuário `ADMIN_USERNAME` e senha `ADMIN_PASSWORD`;
+- allowlist `ADMIN_ALLOWED_CIDRS`, limitada a IP/CIDR administrativo;
+- rate limit, CSP, no-store e validação Origin nos POSTs;
+- validação do Access Token Mercado Pago em `/users/me`;
+- gravação cifrada da credencial e ausência de segredo na resposta.
 
-Nunca incluir a rede inteira dos clientes na allowlist. Preferir uma porta ou sub-rede física de administração separada.
-
-Templates locais: routeros/09-rest-certificate-template.rsc cria CA/certificado para o IP interno da VETH; routeros/10-rest-user-template.rsc cria o usuário dedicado e desliga REST HTTP, WebFig e serviços FTP/Telnet/API não usados. Não executar antes de confirmar a VETH.
+O painel mostra dados reais de cadastro e sessões RouterOS. Nome de dispositivo vem do nome salvo pelo cliente ou hostname DHCP. Se não houver informação, mostra “Não identificado pelo roteador”. Nunca inventa marca/modelo ou atribui dispositivo sem correspondência de sessão/conta.
 
 ## REST RouterOS
 
-A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é ampla e não limita a conta somente a Hotspot. Por isso:
+A conta REST dedicada requer `read,write,api,rest-api`; `write` é ampla e não limita a conta a Hotspot. Por isso:
 - não usar grupo `full` nem a conta principal;
 - restringir origem ao IP /32 do Container;
 - habilitar somente `www-ssl` com certificado confiável;
@@ -34,31 +32,39 @@ A conta REST dedicada requer `read,write,api,rest-api`; a permissão `write` é 
 - não expor REST, Winbox, SSH ou API à WAN ou à rede Hotspot;
 - validar certificado TLS sempre.
 
-## Portal e API
+## Portal e API local
 
-O portal e a API usam o hostname IP Cloud do próprio MikroTik e certificado público Let's Encrypt obtido via ACME DNS-01 no RouterOS. Com DNS name e SSL certificate válidos, o Hotspot anuncia a URL do portal por DHCP; https-redirect=no evita interceptar HTTPS de sites externos. O login.html injeta $(hostname) na URL da API; a origem CORS é PORTAL_ORIGIN=https://<dns-name>. O portal permite cadastro sem plano, login da conta, consulta do dashboard e criação/recuperação do PIX antes de autenticar o Hotspot. O navegador envia a senha somente por HTTPS e o backend valida cada operação; a senha fica em memória da página enquanto o cliente está logado e não é salva em localStorage. O certificado público é exportado para o Container e renovado via scheduler. A CA interna separada continua protegendo RouterOS REST.
+O portal usa HTTPS do hostname IP Cloud/ACME. A API de clientes/admin usa HTTPS TCP/8443; o Walled Garden libera apenas o IP local do MikroTik e a porta necessária para cadastro, consulta e pagamento antes da autenticação Hotspot. O navegador envia senha somente por HTTPS; a senha permanece em memória da página e não é salva em localStorage.
 
-A API deve ser acessível aos clientes apenas na porta encaminhada para o Container, inclusive antes da autenticação Hotspot para permitir cadastro e pagamento. O Walled Garden libera somente o IP local do MikroTik na porta TCP/8443; a VETH não deve ser exposta diretamente à WAN. O Mercado Pago continua sendo acessado pelo Container, não pelo cliente.
+## Confirmação de pagamentos
 
-## Cobrança, renovação e reversão
+### Mercado Pago
+O backend consulta a API diretamente e valida ID do pagamento, referência externa, valor original e moeda BRL. O status enviado pelo navegador não é aceito como prova.
 
-Cada pagamento aprovado adiciona um crédito de 24 horas ao ledger da conta. Uma renovação soma 24 horas ao prazo existente; se já venceu, o novo crédito começa na aprovação. Quando o Mercado Pago informa reembolso/chargeback, o crédito daquele pagamento é revertido e a validade é recalculada a partir dos demais créditos não revertidos. A reconciliação é periódica, portanto não instantânea.
+### InfinitePay
+O Checkout gera link no servidor. O webhook não tem assinatura; portanto, o JSON recebido nunca libera acesso sozinho. O backend salva order_nsu, invoice_slug e transaction_nsu e confirma a transação no endpoint oficial `/payment_check`, validando `success`, `paid` e `amount` contra o pedido local. `paid_amount` pode incluir taxas e não substitui o valor original.
 
-## Persistência
+O listener HTTPS TCP/8444 expõe somente `POST /api/v1/webhooks/infinitepay`, separado da API geral 8443 e do painel administrativo. O template RouterOS 08 encaminha WAN TCP/8444 diretamente a esse listener. Se houver CGNAT ou ausência de IP público alcançável, o webhook não chega; o retorno do comprador ao portal envia os identificadores e o backend consulta `/payment_check`.
 
-O JSON é gravado em arquivo temporário, sincronizado e renomeado atomicamente. Isso reduz risco de arquivo parcialmente gravado, mas não oferece transações entre vários arquivos nem substitui backup. O backup deve incluir:
+O Checkout InfinitePay não oferece sandbox. O primeiro teste exige compra real de baixo valor e autorização explícita. Cartão permanece habilitado mesmo quando Pix é habilitado. Eventos de estorno/cancelamento são sinalizados para revisão; a API Checkout não fornece consulta documentada que permita inferir com segurança o estorno a partir de um webhook unsigned. Não bloquear/liberar apenas por essa notificação.
+
+Outros provedores exigem adaptadores específicos. Nunca tratar uma credencial genérica ou retorno de browser como confirmação universal.
+
+## Persistência e backup
+
+O JSON é gravado em arquivo temporário, sincronizado e renomeado atomicamente. Isso reduz corrupção parcial, mas não é banco transacional multi-arquivo. Backup deve incluir:
 - backup binário RouterOS criptografado;
 - state.json;
 - certificados e chave privada TLS;
-- cópia segura da DATA_ENCRYPTION_KEY;
-- senha de recuperação do backup.
+- cópia segura de `DATA_ENCRYPTION_KEY`;
+- credenciais de recuperação.
 
-O script `routeros/06-usb-backup-template.rsc` é manual e precisa ser adaptado ao nome do disco e caminho NAND vistos no aparelho.
+O script `routeros/06-usb-backup-template.rsc` é manual e precisa ser adaptado ao nome do disco e caminho NAND.
 
 ## Riscos e validações restantes
 
-- Container roda como root dentro do ambiente Linux.
-- NAND interna é usada apesar da recomendação MikroTik por armazenamento externo.
-- Compatibilidade do pacote Container, espaço após extração e desgaste precisam ser medidos.
-- Domínio/certificados, VETH, firewall, allowlist de administração e backup/restore precisam ser homologados no E50UG físico.
-- Testar com credenciais Mercado Pago de teste antes de qualquer cobrança real.
+- Container roda como root no ambiente Linux.
+- NAND interna é usada apesar da recomendação MikroTik para armazenamento externo.
+- Compatibilidade do pacote, espaço após extração e desgaste precisam ser medidos.
+- Domínio/certificados, VETH, firewall, webhook público, allowlist e backup/restore precisam de homologação no E50UG físico.
+- Testar Mercado Pago sandbox e InfinitePay com transação real de baixo valor antes de produção.
