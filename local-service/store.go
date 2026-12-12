@@ -384,6 +384,7 @@ func (s *fileStore) pruneSensitive(now time.Time) error {
 		}
 		if o.Status == "approved" && !o.AccessExpiresAt.IsZero() && now.After(o.AccessExpiresAt.Add(180*24*time.Hour)) {
 			if o.MPTokenCipher != "" { o.MPTokenCipher = ""; changed = true }
+			if o.ProviderCredentialCipher != "" { o.ProviderCredentialCipher = ""; changed = true }
 			if o.Phone != "" { o.Phone = ""; changed = true }
 			s.data.Orders[id] = o
 		}
