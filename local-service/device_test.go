@@ -34,9 +34,12 @@ func TestDeviceRegistryEnforcesThreeUniqueMACsAndAllowsRemoval(t *testing.T) {
 		if len(updated.Devices) != i+1 { t.Fatalf("device count=%d want %d",len(updated.Devices),i+1) }
 	}
 	if _, err := s.upsertDevice(acct.Phone,"AA:BB:CC:00:00:04","Fourth",now); err == nil { t.Fatal("expected fourth device rejection") }
-	updated, err := s.upsertDevice(acct.Phone,"aa-bb-cc-00-00-01","Renamed",now.Add(time.Minute))
+	// Renaming is a customer action; a later DHCP hostname must not overwrite it.
+	updated, err := s.renameDevice(acct.Phone,"AA:BB:CC:00:00:01","Meu notebook",now.Add(time.Minute))
 	if err != nil { t.Fatal(err) }
-	if len(updated.Devices) != 3 || updated.Devices[0].Name != "Renamed" { t.Fatal("same device must update, not duplicate") }
+	updated, err = s.upsertDevice(acct.Phone,"aa-bb-cc-00-00-01","dhcp-hostname",now.Add(2*time.Minute))
+	if err != nil { t.Fatal(err) }
+	if len(updated.Devices) != 3 || updated.Devices[0].Name != "Meu notebook" { t.Fatal("same device must update last-seen and preserve its custom name") }
 	updated, err = s.deleteDevice(acct.Phone,"AA:BB:CC:00:00:02")
 	if err != nil { t.Fatal(err) }
 	if len(updated.Devices) != 2 { t.Fatalf("after delete count=%d want 2",len(updated.Devices)) }
