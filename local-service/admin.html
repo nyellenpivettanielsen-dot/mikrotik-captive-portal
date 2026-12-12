@@ -48,7 +48,7 @@ function render(){
 if(!data)return;
 document.getElementById("connection").textContent=data.router_online?"MikroTik conectado":"MikroTik sem comunicação";
 document.getElementById("stats").innerHTML=[
-["Clientes cadastrados",data.summary.customers],["Conectados agora",data.summary.connected],["Cobranças registradas",data.summary.payments],["PIX",data.pix_configured?"Configurado":"Pendente"]
+["Clientes cadastrados",data.summary.customers],["Conectados agora",data.summary.connected],["Cobranças registradas",data.summary.payments],["Gateway ativo",data.pix_configured?"Configurado":"Pendente"]
 ].map(function(x){return '<div class="stat"><small>'+x[0]+'</small><strong>'+x[1]+'</strong></div>';}).join("");
 var customers=data.accounts||[];
 document.getElementById("customer-table").innerHTML=table(["Cliente","Telefone","E-mail cadastrado","Situação","Vencimento","Aparelhos","Ações"],customers.map(function(a){var actions='<button class="action danger" data-action="block" data-phone="'+esc(a.phone)+'">Bloquear</button><button class="action primary" data-action="release" data-phone="'+esc(a.phone)+'">Liberar</button>';return "<tr><td>"+esc(a.name||"Nome não informado")+"</td><td>"+esc(a.phone)+"</td><td>"+esc(a.email||"Não informado")+"</td><td>"+pill(a.status)+"</td><td>"+fmtDate(a.expires_at)+"</td><td>"+a.device_count+"/3</td><td>"+actions+"</td></tr>";}));
