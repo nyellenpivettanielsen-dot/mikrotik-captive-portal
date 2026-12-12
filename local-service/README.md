@@ -6,13 +6,13 @@ Backend Go para rodar no Container ARMv5 do E50UG. O serviço fica dentro do Mik
 
 ## Funcionalidades
 
-- Pix fixo de R$ 15,00 (1500 centavos definidos no servidor).
+- Pix com preço inicial de R$ 15,00, editável pelo painel administrativo; cada cobrança registra o valor vigente em centavos.
 - QR Code e Pix copia e cola.
 - Consulta server-side ao Mercado Pago.
 - Cadastro e renovação por telefone e senha.
 - Senha do Hotspot cifrada em AES-256-GCM.
 - Credencial Mercado Pago cifrada em estado local; cada pedido guarda a credencial usada para continuar consultando pagamentos antigos.
-- Provisionamento após aprovação e vencimento absoluto de 24 horas.
+- Provisionamento após aprovação e vencimento absoluto de 30 dias por pagamento aprovado.
 - Ledger de créditos por pagamento: chargeback/reembolso detectado remove somente o crédito revertido e recalcula os créditos restantes.
 - Worker de reconciliação e expiração.
 - Limpeza de QR, e-mail e senha transitória depois de provisionar.
@@ -29,8 +29,8 @@ Use `config.example.env` como referência. Valores reais são configurados local
 - `ROUTEROS_REST_URL`: URL HTTPS do RouterOS terminando em `/rest`.
 - `ROUTEROS_USERNAME` / `ROUTEROS_PASSWORD`: usuário REST dedicado, nunca o administrador principal.
 - `ROUTEROS_CA_FILE`: CA que valida o certificado HTTPS do RouterOS.
-- `HOTSPOT_PROFILE`: perfil Hotspot existente, padrão `plano-24h`.
-- `PRICE_CENTS`: padrão 1500.
+- `HOTSPOT_PROFILE`: perfil Hotspot existente, padrão `plano-30d`.
+- `PRICE_CENTS`: preço inicial padrão 1500 centavos; após inicialização, o preço vigente fica persistido no state.json e pode ser alterado pelo painel.
 - `DATA_FILE`: padrão `/var/lib/hotspot/state.json`.
 - `LISTEN_ADDR`: padrão `:8443`.
 - `ADMIN_PASSWORD`: senha do painel, mínimo 16 caracteres.
@@ -55,7 +55,7 @@ O CPF é validado e enviado ao Mercado Pago, mas não é persistido no JSON loca
 
 O E50UG está em RouterOS 7.20.8: use a sintaxe de mounts nomeados do RouterOS 7.20 (propriedade mounts=). Não use mountlists=, que é a sintaxe de versões posteriores.
 
-A reconciliação periódica consulta status do Mercado Pago, usa o timestamp real de aprovação para as 24h e reverte créditos em estornos/chargebacks; erros de consulta não são tratados como pagamento falho.
+A reconciliação periódica consulta status do Mercado Pago, usa o timestamp real de aprovação para os 30 dias e reverte créditos em estornos/chargebacks; erros de consulta não são tratados como pagamento falho.
 
 O CI executa sintaxe JavaScript (incluindo painel embutido), testes Go, go vet, cross-build linux/arm/v5 e exporta um TAR Docker para importação no RouterOS. O artefato temporário fica no GitHub Actions por 30 dias; ele não é um servidor de runtime.
 

@@ -42,17 +42,17 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 
 ## E. Pix e provisionamento
 - [ ] Usar somente credenciais de teste Mercado Pago.
-- [ ] Confirmar valor R$ 15,00 e expiração da cobrança.
+- [ ] Confirmar valor inicial R$ 15,00 (e testar alteração pelo painel) e expiração da cobrança.
 - [ ] Conferir QR Code e copia e cola.
 - [ ] Validar CPF no servidor e confirmar que não é persistido no banco local.
 - [ ] Confirmar que a cobrança Pix expira após 30 minutos.
 - [ ] Confirmar Access Token ausente do browser, portal e Git.
 - [ ] Confirmar que origem CORS diferente é rejeitada.
 - [ ] Confirmar que status é consultado no Mercado Pago, não aceito do browser.
-- [ ] Confirmar correspondência de payment ID, external_reference, valor de R$ 15,00 e moeda BRL.
+- [ ] Confirmar correspondência de payment ID, external_reference, valor congelado no pedido e moeda BRL; testar mudança do preço enquanto há Pix pendente.
 - [ ] Simular resposta perdida na criação e recuperar pelo external_reference.
 - [ ] Confirmar criação do usuário Hotspot só após aprovação.
-- [ ] Confirmar perfil plano-24h e shared-users=3.
+- [ ] Confirmar perfil plano-30d e shared-users=3.
 - [ ] Confirmar que usuário preexistente sem conta local é recusado.
 - [ ] Confirmar senha cifrada no arquivo local e não retornada na API.
 - [ ] Repetir consulta/polling e confirmar que o prazo não é somado duas vezes.
@@ -60,9 +60,9 @@ Executar em laboratório, com backup. Não usar pagamentos reais nem ativar em r
 - [ ] Testar falha RouterOS após aprovação e recuperação pelo worker.
 
 ## F. Validade e renovação
-- [ ] Confirmar vencimento absoluto em 24h desde a aprovação.
-- [ ] Renovar antes do vencimento: somar 24h ao vencimento atual.
-- [ ] Renovar depois do vencimento: iniciar 24h a partir da nova aprovação.
+- [ ] Confirmar vencimento absoluto em 30 dias desde a aprovação.
+- [ ] Renovar antes do vencimento: somar 30 dias ao vencimento atual.
+- [ ] Renovar depois do vencimento: iniciar 30 dias a partir da nova aprovação.
 - [ ] Confirmar desativação e remoção de sessões ao vencer.
 - [ ] Reiniciar container/roteador e confirmar que vencimento não é perdido.
 - [ ] Testar NTP indisponível e relógio incorreto.

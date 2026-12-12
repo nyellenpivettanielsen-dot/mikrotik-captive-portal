@@ -5,7 +5,7 @@
 - MikroTik E50UG / RouterOS 7.20.8 Long-term no diagnóstico.
 - Portal, backend, dados e certificados no próprio MikroTik; sem VPS ou banco de aplicação externo.
 - NAND interna para Container/root-dir e mounts; USB exclusivamente para backup.
-- R$ 15,00 por 24 horas corridas.
+- R$ 15,00 por 30 dias, com preço editável no painel.
 - Até 3 sessões simultâneas por conta.
 - Sem limite de banda imposto pelo perfil do projeto.
 - Trial de 10 minutos, reset em 1 dia.
@@ -21,7 +21,7 @@
 - Access Token Mercado Pago configurado em /admin, validado e cifrado em state.json; não fica no portal nem no envlist.
 - Painel /admin com HTTPS, Basic Auth, allowlist CIDR, rate limit e troca de conta/token.
 - Senhas Hotspot e tokens por cobrança cifrados com AES-256-GCM.
-- Ledger de créditos de 24h usando timestamp real de aprovação; renovação soma ao vencimento atual.
+- Ledger de créditos de 30 dias usando timestamp real de aprovação; renovação soma ao vencimento atual.
 - Reconciliação periódica de reembolso/chargeback e reversão do crédito correspondente.
 - Provisionamento, renovação, desativação e desconexão via RouterOS REST HTTPS.
 - Perfil de três sessões simultâneas, sem rate-limit; Trial 10m/reset 1d.

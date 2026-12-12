@@ -2,7 +2,7 @@
 
 ## Estado
 
-O código contém portal Hotspot, serviço Go ARMv5, painel administrativo local, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 24h e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
+O código contém portal Hotspot, serviço Go ARMv5, painel administrativo local, criação/consulta Pix, recuperação de cobrança, provisionamento, ledger de 30 dias e reconciliação de reembolso/chargeback. **Nada foi instalado nem homologado no E50UG físico.** Não aceitar pagamentos reais.
 
 ## Arquitetura
 
@@ -43,7 +43,7 @@ Portal, backend, estado, credenciais cifradas e certificados ficam no MikroTik. 
 1. Executar routeros/16-create-local-directories-template.rsc. Detecta flash/ e copia a pasta Hotspot atual sem sobrescrevê-la.
 2. Enviar para appRoot/portal os arquivos do diretório hotspot do GitHub, substituindo somente os arquivos do projeto; preservar páginas padrão não incluídas no repositório.
 3. Executar routeros/17-hotspot-html-directory-template.rsc para apontar o perfil Hotspot à cópia.
-4. Criar o perfil plano-24h com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend.
+4. Criar o perfil plano-30d com shared-users=3; session-timeout=0s, sem rate-limit. A validade absoluta vem do backend.
 5. Configurar Trial 10m/reset 1d preservando os métodos de login.
 
 ## Etapa 3 — relógio e certificado público

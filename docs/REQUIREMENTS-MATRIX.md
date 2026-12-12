@@ -7,12 +7,12 @@
 | WAN/LAN | Provedor → MikroTik → AP | Templates de rede preparados | Tipo de autenticação e portas reais |
 | Portal | Português, CHAP/HTTPS | Implementado | Certificado e Hotspot real |
 | Preço | R$ 15,00 | Backend fixa 1500 centavos | Cobrança teste Mercado Pago |
-| Validade | 24h corridas | Ledger usa date_approved | NTP, reboot e concorrência |
+| Validade | 30 dias corridos | Ledger usa date_approved | NTP, reboot e concorrência |
 | Velocidade | Sem limite do projeto | Perfil sem rate-limit | Verificar filas/limites globais |
 | Aparelhos | 3 simultâneos | shared-users=3 | Testar 1/2/3/4 sessões |
 | Trial | 10m, reset 1d | Template pronto | Preservar login-by e testar MAC |
 | Cadastro | Telefone + senha | Portal/backend | Teste ponta a ponta |
-| Renovação | Mesma conta, +24h | Senha verificada e ledger | Teste antecipado/expirado |
+| Renovação | Mesma conta, +30 dias | Senha verificada e ledger | Teste antecipado/expirado |
 | Pix | Criar cobrança | Mercado Pago server-side | Credencial de teste |
 | QR/copia e cola | Exibir ao cliente | Implementado | Certificado e browser real; checkout desabilitado até token válido |
 | Recuperar Pix | Após refresh/fechar página | Endpoint telefone/senha + rate limit | Teste no celular |

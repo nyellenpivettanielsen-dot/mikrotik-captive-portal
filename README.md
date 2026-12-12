@@ -8,7 +8,7 @@ Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX
 - Serviço local no Container ARMv5 do próprio roteador; sem VPS, banco ou backend externo.
 - Root-dir, estado e certificados na NAND interna, sujeito à medição de espaço e ao risco de desgaste.
 - USB exclusivamente para backup.
-- Plano R$ 15,00 por 24 horas corridas.
+- Plano R$ 15,00 por 30 dias corridos (preço inicial editável pelo painel administrativo).
 - Até 3 sessões simultâneas por usuário.
 - Sem limite de banda imposto pelo perfil do projeto.
 - Trial de 10 minutos, reset em 1 dia.
@@ -18,7 +18,7 @@ Projeto de portal cativo e pagamento Pix Mercado Pago para o MikroTik E50UG (hEX
 
 ## Estado técnico
 
-O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, provisiona usuário Hotspot após aprovação e mantém ledger de créditos de 24 horas. Reembolso/chargeback detectado na consulta periódica remove o crédito revertido e recalcula o prazo restante.
+O serviço Go cria cobrança Pix, consulta status diretamente no Mercado Pago, provisiona usuário Hotspot após aprovação e mantém ledger de créditos de 30 dias. Reembolso/chargeback detectado na consulta periódica remove o crédito revertido e recalcula o prazo restante.
 
 O painel `/admin` valida a nova credencial no Mercado Pago, cifra o token com AES-256-GCM e grava no armazenamento local. Cada cobrança mantém sua credencial cifrada para permitir a reconciliação de pagamentos antigos depois de uma troca de conta.
 
