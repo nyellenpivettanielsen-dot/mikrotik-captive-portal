@@ -102,7 +102,7 @@ func main() {
 		token:token, provider:store.getPaymentProvider(), http:paymentHTTP, priceCents:priceCents,
 		infiniteHandle:infiniteHandle, infiniteAPIKey:infiniteKey,
 		infiniteRedirectURL:portalOrigin + "/login.html",
-		infiniteWebhookURL:strings.TrimSpace(os.Getenv("INFINITEPAY_WEBHOOK_URL")),
+		infiniteWebhookURL:envOr("INFINITEPAY_WEBHOOK_URL", strings.TrimRight(portalOrigin, "/") + ":8444/api/v1/webhooks/infinitepay"),
 	}
 	a := &app{
 		payments: payments,
@@ -119,6 +119,20 @@ func main() {
 		providerChecks: make(map[string]time.Time),
 	}
 	go a.runWorker()
+
+	// InfinitePay receives a dedicated public listener that exposes only its
+	// confirmation webhook, never the customer or admin API surface.
+	webhookServer := &http.Server{
+		Addr:":8444", Handler:http.HandlerFunc(a.infinitePayWebhook),
+		ReadHeaderTimeout:5*time.Second, ReadTimeout:10*time.Second,
+		WriteTimeout:15*time.Second, IdleTimeout:30*time.Second,
+		TLSConfig:&tls.Config{MinVersion:tls.VersionTLS12},
+	}
+	go func() {
+		if err := webhookServer.ListenAndServeTLS(certFile, keyFile); err != nil && err != http.ErrServerClosed {
+			log.Printf("InfinitePay webhook listener unavailable: %v", err)
+		}
+	}()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.health)
@@ -141,6 +155,8 @@ func main() {
 	mux.Handle("POST /admin/api/accounts/block", a.adminOnly(http.HandlerFunc(a.adminBlockAccount)))
 	mux.Handle("POST /admin/api/accounts/release", a.adminOnly(http.HandlerFunc(a.adminReleaseAccount)))
 	mux.Handle("POST /admin/api/token", a.adminOnly(http.HandlerFunc(a.adminSetToken)))
+	mux.Handle("POST /admin/api/infinitepay", a.adminOnly(http.HandlerFunc(a.adminSetInfinitePay)))
+	mux.Handle("GET /admin/api/payment-config", a.adminOnly(http.HandlerFunc(a.adminPaymentConfig)))
 
 	server := &http.Server{
 		Addr: envOr("LISTEN_ADDR", ":8443"),
