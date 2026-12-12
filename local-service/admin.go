@@ -90,11 +90,11 @@ func (a *app) adminSetToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.payments.setToken(token)
-	a.payments.setProvider("mercadopago")
 	if err := a.store.setPaymentProvider("mercadopago"); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error":"credencial salva, mas não foi possível selecionar Mercado Pago"})
 		return
 	}
+	a.payments.setProvider("mercadopago")
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	if host == "" { host = r.RemoteAddr }
 	// Never log the token or its request body.
