@@ -487,11 +487,11 @@ func TestPublicConfigDisablesPixUntilTokenConfigured(t *testing.T) {
 
 func TestRecomputeExpiryIncludesAdministratorGrant(t *testing.T) {
 	base := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
-	manual := base.Add(24*time.Hour)
-	acct := account{ManualUntil:manual}
+	acct := account{Grants:[]paymentGrant{{PaymentID:"paid-1",ApprovedAt:base.Add(-48*time.Hour)}}}
+	acct.Grants = append(acct.Grants,paymentGrant{PaymentID:"admin-1",ApprovedAt:base,Manual:true})
 	expiry, last := recomputeExpiry(acct)
-	if !expiry.Equal(manual) || last != "" { t.Fatalf("manual expiry=%s last=%s", expiry, last) }
-	acct.Grants = []paymentGrant{{PaymentID:"paid",ApprovedAt:base}}
+	if want := base.Add(24*time.Hour); !expiry.Equal(want) || last != "admin-1" { t.Fatalf("manual grant expiry=%s last=%s want=%s",expiry,last,want) }
+	acct.Grants = append(acct.Grants,paymentGrant{PaymentID:"paid-2",ApprovedAt:base.Add(time.Hour)})
 	expiry, last = recomputeExpiry(acct)
-	if want := manual.Add(24*time.Hour); !expiry.Equal(want) || last != "paid" { t.Fatalf("paid renewal after manual grant: expiry=%s last=%s want=%s",expiry,last,want) }
+	if want := base.Add(48*time.Hour); !expiry.Equal(want) || last != "paid-2" { t.Fatalf("paid renewal after manual grant: expiry=%s last=%s want=%s",expiry,last,want) }
 }
