@@ -45,6 +45,7 @@
 - routeros/18-create-local-container-template.rsc
 - routeros/19-start-local-container-template.rsc
 - routeros/20-hotspot-server-template.rsc
+- routeros/21-trial-10min-template.rsc
 
 ## Documentos
 
